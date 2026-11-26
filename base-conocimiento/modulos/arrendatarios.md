@@ -1,14 +1,14 @@
 ---
 modulo: Arrendatarios
 estado: desarrollado
-version_doc: 2.6
-ultima_actualizacion: 2026-11-24
+version_doc: 2.7
+ultima_actualizacion: 2026-11-26
 rutas_v2: [/arrendatarios, /arrendatarios/planes, /arrendatarios/reportes]
 rutas_v1: [i02_arrendatarios]
 claves_permiso: [10, 20, 21, 22, 23, 24, 25]
 tablas: [inversionista, arrenPropiedades, arrePdp, arrePdpDetalle, arreConceptos, inversionista_docs, naves, parques, inpc, movbancarios, v_arrendadasNaves, catUsers, segModulos, auditoria, notasEntidad, arre_traspasos_deposito, arre_pagos]
 rpcs: [arrepdp_crear_plan_simple_rpc, arrepdp_generar_corrida_desde_plan_simple, arrepdpdetalle_aplicar_meses_gracia, arrepdpdetalle_obtener_resumen_por_plan, arrepdpdetalle_actualizar_campo_manual, arrepdpdetalle_calcular_anio_por_plan, arrepdpdetalle_recalcular_anos_contrato, actualizar_anios_planes_nuevos, actualizar_ciclo_plan_pago, actualizar_inpc_por_ciclo, arrepdp_agregar_concepto_financiado, arrepdp_eliminar_plan_con_restricciones, aplicar_pago_arrendatario, pagos_arrendatarios, contratos_por_vencer, contratos_vencidos_sin_renovacion, movbancarios_sin_aplicar, v2_arrepdp_renovar, v2_arrepdp_activar_renovaciones, v2_arrepdp_cancelar_anticipado, v2_arrepdpdetalle_cambiar_moneda, arre_traspaso_candidatos, arre_traspasar_deposito, arre_revertir_traspaso, arre_aplicar_pago_atomico]
-palabras_clave: [arrendatario, inquilino, renta, arrendamiento, contrato, arrePdp, plan de renta, corrida, vigencia, meses de gracia, cortesía, concepto financiado, KVA, INPC, actualizar INPC manual, INPC manual no funciona, no cambia el monto, lo modifica desde el año 1, desfase del año, anio desalineado, año por concepto, cobranza, aplicar pago, depósito, contrato por vencer, contrato vencido, liberar nave, renovación, renovar plan, fecha fin, fecFin, cancelación anticipada, cancelar contrato, motivo cancelación, reportes, exportar, permisos por botón, importar estado de cuenta, SPEI recibido, movbancarios, BanBajío, conciliación, depósito no aparece, estado de cuenta excel, rastreo, arrendatario no aparece, no aparece en arrendatarios, no aparece en el selector, nave no disponible, nave disponible para rentar, sin clasificar, plan de renta huérfano, arrePdp huérfano, el plan no tiene parcialidades, con plan pero vacío, no me aparece el plan, no puedo liberar la nave, no puedo desvincular la nave, motivo de la desvinculación, motivo de baja, motivoBaja, por qué se liberó la nave, historial de la nave, papelera, cliente en papelera no sale, no aparece un arrendatario en el selector, contrato firmado, contratoFirmado, idContratoDoc, switch contrato, ya tenemos el contrato, subir el contrato, documento del contrato, contrato no firmado, file too large, archivo muy grande, no me deja subir el contrato, tope de tamaño, 50 MB, notas del plan, chat del plan, MontseAI, nota, comentario del plan, avisos automáticos, panel de notas, borrar una nota, "moneda null", "moneda vacía", "sin moneda", "cambiar la moneda", "cambiar moneda de un concepto", "moneda editable", "Datos de entrada inválidos al renovar", "no me deja renovar", "error al renovar el plan", "renovación programada", "no veo la renovación", "ya renové y no aparece", "renovación registrada", "no aparece el botón renovar", "no sale el botón renovar", "falta el botón Renovar", "quién renovó", "cuándo se renovó", "estado de cuenta por moneda", "plan en dólares y pesos", "mezcla de monedas", "Mtto BQ", "no se puede cambiar la moneda", "pago aplicado moneda", "el depósito es USD", "sin tipo de cambio", traspaso de depósito, traspasar depósito, depósito de garantía, depósito en garantía, complemento del depósito, revertir traspaso, traspasado, nave hermana, depósito por cobrar, el depósito bajó, Deumex, "cargo fuera del contrato", "el cargo se saldría del contrato", "se duplicaron los meses", "cargos después de terminado el contrato", "cargos en meses que no existen", "mes inicio 4", FUERA_DEL_PLAZO]
+palabras_clave: [arrendatario, inquilino, renta, arrendamiento, contrato, arrePdp, plan de renta, corrida, vigencia, meses de gracia, cortesía, concepto financiado, KVA, INPC, actualizar INPC manual, INPC manual no funciona, no cambia el monto, lo modifica desde el año 1, desfase del año, anio desalineado, año por concepto, cobranza, aplicar pago, depósito, contrato por vencer, contrato vencido, liberar nave, renovación, renovar plan, fecha fin, fecFin, cancelación anticipada, cancelar contrato, motivo cancelación, reportes, exportar, permisos por botón, importar estado de cuenta, SPEI recibido, movbancarios, BanBajío, conciliación, depósito no aparece, estado de cuenta excel, rastreo, arrendatario no aparece, no aparece en arrendatarios, no aparece en el selector, nave no disponible, nave disponible para rentar, sin clasificar, plan de renta huérfano, arrePdp huérfano, el plan no tiene parcialidades, con plan pero vacío, no me aparece el plan, no puedo liberar la nave, no puedo desvincular la nave, motivo de la desvinculación, motivo de baja, motivoBaja, por qué se liberó la nave, historial de la nave, papelera, cliente en papelera no sale, no aparece un arrendatario en el selector, contrato firmado, contratoFirmado, idContratoDoc, switch contrato, ya tenemos el contrato, subir el contrato, documento del contrato, contrato no firmado, file too large, archivo muy grande, no me deja subir el contrato, tope de tamaño, 50 MB, notas del plan, chat del plan, MontseAI, nota, comentario del plan, avisos automáticos, panel de notas, borrar una nota, "moneda null", "moneda vacía", "sin moneda", "cambiar la moneda", "cambiar moneda de un concepto", "moneda editable", "Datos de entrada inválidos al renovar", "no me deja renovar", "error al renovar el plan", "renovación programada", "no veo la renovación", "ya renové y no aparece", "renovación registrada", "no aparece el botón renovar", "no sale el botón renovar", "falta el botón Renovar", "quién renovó", "cuándo se renovó", "estado de cuenta por moneda", "plan en dólares y pesos", "mezcla de monedas", "Mtto BQ", "no se puede cambiar la moneda", "pago aplicado moneda", "el depósito es USD", "sin tipo de cambio", traspaso de depósito, traspasar depósito, depósito de garantía, depósito en garantía, complemento del depósito, revertir traspaso, traspasado, nave hermana, depósito por cobrar, el depósito bajó, Deumex, "cargo fuera del contrato", "el cargo se saldría del contrato", "se duplicaron los meses", "cargos después de terminado el contrato", "cargos en meses que no existen", "mes inicio 4", FUERA_DEL_PLAZO, "este depósito participa en un traspaso", TRASPASO_APLICADO, "no me deja editar el depósito", "no me deja borrar el depósito", ACTOR_INVALIDO, "tu cuenta no tiene ficha de usuario", CLAVE_REVERTIDA, "el envío ya fue revertido", "cuánto se traspasó", "uidPago", "candado del depósito"]
 relacionado_con: [parques, clientes, inversionistas, cxp, notas]
 ---
 
@@ -748,7 +748,51 @@ naves de $237,002.955) = **$26,639.11** por cobrar. **No entra dinero al banco**
 La RPC **conserva el tope «mes de inicio ≤ 12»** (descartado quitarlo): un cargo que empiece en el mes 13 o después se
 rechaza con «El mes de inicio debe estar entre 1 y 12» aunque el plan dure 36 meses.
 
+## Traspaso de depósito — migración #2: candado en la BD, un solo uidPago y asistente de soporte (v2.86.0, 2026-11-26)
+
+> Migración `base-conocimiento/migraciones/2026-11-24-traspaso-deposito-2.sql`, **aplicada en producción el 2026-11-26** con autorización de
+> Jereff del SQL exacto (sha256 `a672a090…`). Probada antes en un Postgres desechable (Docker) y revisada por un validador Opus adversarial
+> (todos sus hallazgos corregidos). Cierra los pendientes 6, 10 y 11 del traspaso. **No toca datos** (0 traspasos al aplicarla) ni la tabla.
+
+- **Candado en la BD (D13, sin ventana de carrera).** Trigger `trg_arre_guardia_deposito` sobre `arrePdpDetalle` (función
+  `arre_guardia_deposito_traspasado`, `SECURITY DEFINER`, `search_path` fijo, sin EXECUTE para anon/authenticated). Con un traspaso **aplicado**:
+  no se puede cambiar `pm2`/`constM2`/`moneda`/`status`/`concepto`/`numPartida`/`idArrePdp` ni **borrar** la partida de depósito (`numPartida = 0`)
+  de un **origen o destino**; y tampoco cambiar el **pago** (`fecPago`/`uidPago`/`cantidadAplicada`) del depósito de un **origen** ya traspasado
+  (desaplicarlo lo dejaría «sin pagar» y el destino con crédito sin respaldo). El **destino sí** puede pagar su complemento y desaplicarlo.
+  Error de BD: SQLSTATE `SPH02`, mensaje `TRASPASO_APLICADO`; la API lo convierte en **409** con `codigo: TRASPASO_APLICADO`
+  (`TraspasosDepositoService.convertirChoqueBd`, usado en editar campo, cambiar moneda, eliminar concepto y en los RPC). Es la red de seguridad
+  de la BD: las guardas de la API (v2.81.0) siguen y dan el mensaje amable antes.
+- **Cómo se salta el candado (solo traspasar/revertir).** Las dos funciones encienden `sph.traspaso_fn` con `set_config('…','on',true)` justo
+  antes de escribir y lo **apagan** antes de devolver (la variable no queda encendida para el resto de la transacción). ⚠️ Gotcha de Supabase: la
+  cláusula `SET sph.traspaso_fn = 'on'` a nivel de función da `42501 permission denied to set parameter` — hay que usar `set_config` dentro del cuerpo.
+  Consecuencia: **editar a mano `pm2` de una partida con traspaso aplicado ya no se puede**, ni por SQL; hay que revertir el traspaso.
+- **`ACTOR_INVALIDO` (409).** Si quien traspasa/revierte tiene sesión pero **no ficha en `catUsers`** (p. ej. una cuenta recién creada sin alta),
+  la función lo dice («Tu cuenta no tiene ficha de usuario en el sistema: pide que te den de alta») en vez de fallar con un error interno de FK.
+- **Idempotencia más precisa.** Solo cuentan los traspasos **aplicados**. Si la misma clave ya tiene alguna fila **revertida** → **`CLAVE_REVERTIDA`**
+  (409): «Este envío ya se había registrado y fue revertido. Cierra el formulario y ábrelo de nuevo». Antes, tras revertir, un reintento con la
+  misma clave podía responder un «ya aplicado» parcial o chocar con la restricción única.
+- **Un solo `uidPago` (pendiente 11).** `arre_aplicar_pago_atomico` escribe el **mismo** `p_uid_pago` en la partida (`arrePdpDetalle.uidPago`) y
+  en las filas de `arre_pagos`, así se pueden cruzar las dos tablas. Los pagos **anteriores** a esta migración no se reescriben.
+  `desaplicarPago` sigue buscando por `arre_pagos.uidPago` (sin cambio).
+- **Asistente de soporte (pendiente 10).** `GRANT SELECT` de `arre_traspasos_deposito` al rol `v2_agente_ro` (solo lectura; sin insert/update) y la
+  tabla entra a la lista blanca de **Arrendatarios** en `consultas.service.ts` (`MODULOS_DATOS`): la ve quien tenga **cualquier** clave de
+  Arrendatarios (10, 20–25, 30) o soporte, no un permiso aparte (riesgo B5 aceptado). El prompt del asistente explica la tabla: el `pm2` del destino
+  **baja** con cada traspaso, hay que usar solo `estado = 'aplicado'` y `pm2Antes` es la foto previa. Spec nuevo `consultas.service.spec.ts` (6 pruebas).
+- **Verificado en producción tras aplicar:** `md5(prosrc)` de `arre_traspasar_deposito` `9816d370…`, `arre_revertir_traspaso` `82334a63…`,
+  `arre_aplicar_pago_atomico` `000ea034…` y `arre_guardia_deposito_traspasado` `0661a496…` **idénticos al laboratorio**; EXECUTE solo `service_role`;
+  trigger habilitado; `v2_agente_ro` con `select` y sin `insert`; `anon`/`authenticated` sin acceso a la tabla; 0 traspasos.
+- **Orden de despliegue:** la migración va **antes** del push (ya está). El código compatible (409 `TRASPASO_APLICADO`, `ACTOR_INVALIDO`,
+  `CLAVE_REVERTIDA`, asistente) sale con el push.
+- **Rareza del centavo del pendiente 6: descartada por Jereff (2026-11-25).** La función conserva el margen de 0.01 de `MONTO_INSUFICIENTE` tal cual.
+
 ## Para el agente de soporte
+- **"Me dice «Este depósito participa en un traspaso aplicado»" / "no me deja editar o borrar el depósito"** → el contrato está en un traspaso aplicado:
+  la partida de depósito ya no se puede cambiar ni su pago tocarse. Quien tenga la clave 25 debe **revertir el traspaso** (franja «Depósito de garantía»,
+  con motivo) y luego editar.
+- **"Tu cuenta no tiene ficha de usuario en el sistema"** al traspasar o revertir → `ACTOR_INVALIDO`: la cuenta no está dada de alta en `catUsers`;
+  que Jereff la dé de alta (no es un fallo del traspaso).
+- **"Este envío ya se había registrado y fue revertido"** → `CLAVE_REVERTIDA`: cerrar el formulario y abrirlo de nuevo para registrar otro traspaso.
+- **"¿Cuánto se traspasó al contrato X?"** → consulta `arre_traspasos_deposito` (solo filas `estado = 'aplicado'`; las revertidas son historia).
 - **"En el dashboard no veo la tarjeta de 2 meses"** → se quitó en v2.80.0; las tarjetas son 1, 3 y 6 meses (rangos sin traslape).
 - **"Un contrato no sale en Sin contrato firmado"** → la tarjeta solo lista planes vigentes con `contratoFirmado=false` y vínculo activo; si ya se marcó firmado, está vencido, desvinculado o es de prueba/Tickets, no aparece.
 - **"La misma nave sale dos veces en el correo de incrementos o en Sin contrato firmado"** → la nave tiene 2 planes vigentes activos; revisar en Planes de Renta cuál es el real.

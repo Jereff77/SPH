@@ -707,3 +707,23 @@ select c.relacl::text as acl_secuencia,
 -- 3) cero cambios a datos existentes: debe seguir en 0 (y 234 depósitos intactos)
 select count(*) from public.arre_traspasos_deposito;
 ```
+
+---
+
+## 9. Migración #2 — APLICADA en producción el 2026-11-26 (v2.86.0)
+
+> Archivo: `base-conocimiento/migraciones/2026-11-24-traspaso-deposito-2.sql` (sha256 `a672a090…`, autorizada por Jereff sobre el SQL exacto).
+> Reemplaza las tres funciones de la §3 por sus versiones finales y agrega el candado (D13) y el permiso del asistente de soporte. Detalle y
+> gotchas en la KB (`modulos/arrendatarios.md`, «Traspaso de depósito — migración #2»).
+
+| Pieza | Qué cambió |
+|---|---|
+| `arre_traspasar_deposito` | `ACTOR_INVALIDO` (sin ficha en `catUsers`); idempotencia solo sobre filas `aplicado`; clave con alguna fila revertida → `CLAVE_REVERTIDA`; `set_config('sph.traspaso_fn','on',true)` antes de escribir y `'off'` antes de devolver. |
+| `arre_revertir_traspaso` | `ACTOR_INVALIDO`; mismo aviso al candado (on/off). |
+| `arre_aplicar_pago_atomico` | `uidPago` único: la partida y `arre_pagos` reciben el **mismo** `p_uid_pago` (pendiente 11). |
+| `arre_guardia_deposito_traspasado` + trigger `trg_arre_guardia_deposito` | **Nuevo.** `BEFORE UPDATE OF pm2, constM2, moneda, status, concepto, numPartida, idArrePdp, fecPago, uidPago, cantidadAplicada OR DELETE` sobre `arrePdpDetalle`; `SECURITY DEFINER`, `search_path = public, pg_temp`. Error `SPH02` / `TRASPASO_APLICADO`. |
+| Permisos | `GRANT SELECT` de `arre_traspasos_deposito` a `v2_agente_ro` (asistente de soporte, pendiente 10); EXECUTE de las funciones solo `service_role`. |
+
+Decisión técnica: Supabase **no admite** `SET sph.traspaso_fn = …` en la cláusula de la función (`42501 permission denied to set parameter`), por eso la
+variable se maneja con `set_config` dentro del cuerpo (la primera aplicación falló por eso y se deshizo completa; producción quedó intacta).
+Verificado tras aplicar: md5 de las 4 funciones idéntico al laboratorio, trigger habilitado, grants correctos, 0 traspasos.

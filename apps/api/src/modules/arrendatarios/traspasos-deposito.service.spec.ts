@@ -168,6 +168,8 @@ describe('respuestaDeCodigo (mapa código → HTTP + texto escrito a mano)', () 
     ['DESTINO_YA_EMITIO', 409],
     ['REVERTIR_ANTES_OTRO', 409],
     ['YA_REVERTIDO', 409],
+    ['ACTOR_INVALIDO', 409],
+    ['CLAVE_REVERTIDA', 409],
     ['OCUPADO', 409],
     ['PARTIDA_CAMBIO', 409],
     ['DEPOSITO_TRASPASADO', 409],
@@ -546,6 +548,27 @@ describe('TraspasosDepositoService.exigirSinTraspasos (guardas D13)', () => {
       const revertido = servicio({ tablas: { arre_traspasos_deposito: [fila({ estado: 'revertido' })] } });
       await revertido.svc.exigirSinTraspasos('D', a); // revertido: ya no hay traspaso vigente
     }
+  });
+
+  it('red de seguridad: el rechazo del candado de la BD (TRASPASO_APLICADO) se responde como el 409 de la guarda', async () => {
+    const { svc } = servicio({ tablas: { arre_traspasos_deposito: [] } });
+    for (const a of ['cambiar_moneda', 'editar_deposito', 'eliminar_concepto'] as const) {
+      let e: unknown;
+      try {
+        svc.convertirChoqueBd(a, 'TRASPASO_APLICADO');
+      } catch (x) {
+        e = x;
+      }
+      expect(e).toBeInstanceOf(ConflictException);
+      expect(codigoDe(e)).toBe('TRASPASO_APLICADO');
+    }
+    // otra RPC atrapa el error y deja solo el sqlstate del candado en `detalles`
+    expect(() => svc.convertirChoqueBd('cambiar_moneda', 'Error interno', 'SPH02')).toThrow(ConflictException);
+    // cualquier otro mensaje (o ninguno) no se toca: sigue su camino normal
+    expect(() => svc.convertirChoqueBd('cambiar_moneda', 'Error interno', '40P01')).not.toThrow();
+    expect(() => svc.convertirChoqueBd('editar_deposito', 'deadlock detected')).not.toThrow();
+    expect(() => svc.convertirChoqueBd('editar_deposito', null)).not.toThrow();
+    expect(() => svc.convertirChoqueBd('editar_deposito')).not.toThrow();
   });
 
   it('un error de BD en la guarda no se filtra y lleva codigo ERROR_INTERNO', async () => {

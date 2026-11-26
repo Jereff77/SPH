@@ -14,7 +14,11 @@ import { monedaEfectiva, monedaValida } from './moneda.util.js';
 import { exigirPermiso } from '../../common/auth/exigir-permiso.js';
 import { fallaBd } from '../../common/utils/db-error.js';
 import { esConceptoBase, esConceptoDeposito, excepcionConCodigo } from './deposito.util.js';
-import { TraspasosDepositoService, type TraspasoRenovacionDto } from './traspasos-deposito.service.js';
+import {
+  TraspasosDepositoService,
+  type AccionGuarda,
+  type TraspasoRenovacionDto,
+} from './traspasos-deposito.service.js';
 import { NotasService } from '../notas/notas.service.js';
 import { refPlanRenta } from '../notas/notas.config.js';
 import type {
@@ -598,8 +602,13 @@ export class PlanesArreService {
         p_nombre_campo: dto.campo,
         p_valor: dto.valor,
       });
-    if (error) throw new InternalServerErrorException(error.message);
-    this.exigirExitoRpc(rpcData, 'editarCampo', 'No se pudo modificar el campo.');
+    if (error) {
+      if (esConceptoDeposito(dto.concepto)) this.traspasos.convertirChoqueBd('editar_deposito', error.message);
+      throw new InternalServerErrorException(error.message);
+    }
+    this.exigirExitoRpc(rpcData, 'editarCampo', 'No se pudo modificar el campo.', () =>
+      esConceptoDeposito(dto.concepto) ? 'editar_deposito' : null,
+    );
 
     await this.notas.avisarCambioManual(
       refPlanRenta(idArrePdp),
@@ -659,13 +668,16 @@ export class PlanesArreService {
       p_simular: dto.simular,
     });
     if (error) {
+      if (esConceptoDeposito(dto.concepto)) this.traspasos.convertirChoqueBd('cambiar_moneda', error.message);
       this.logger.error(`Error cambiando moneda del plan ${idArrePdp}: ${error.message}`);
       throw new InternalServerErrorException('No se pudo cambiar la moneda.');
     }
     const res = data as RpcResultado;
     if (res?.codigo === 'PLAN_NO_EXISTE') throw new NotFoundException(res.mensaje);
     if (res?.codigo === 'PAGO_APLICADO') throw new ConflictException(res.mensaje);
-    this.exigirExitoRpc(res, 'cambiarMoneda', 'No se pudo cambiar la moneda.');
+    this.exigirExitoRpc(res, 'cambiarMoneda', 'No se pudo cambiar la moneda.', () =>
+      esConceptoDeposito(dto.concepto) ? 'cambiar_moneda' : null,
+    );
 
     const cambiadas = Number(res?.detalles?.partidas_cambiadas ?? 0);
     const alcance = Number(res?.detalles?.partidas_alcance ?? 0);
@@ -827,7 +839,10 @@ export class PlanesArreService {
       .delete({ count: 'exact' })
       .eq('idArrePdp', idArrePdp)
       .eq('concepto', concepto);
-    if (error) throw new InternalServerErrorException(error.message);
+    if (error) {
+      if (esConceptoDeposito(concepto)) this.traspasos.convertirChoqueBd('eliminar_concepto', error.message);
+      throw new InternalServerErrorException(error.message);
+    }
 
     // Sin partidas borradas no hubo cambio: no se avisa (evita avisos falsos).
     if (!count) return;
@@ -843,9 +858,18 @@ export class PlanesArreService {
    * lanzar error. Si rechazaron, no hubo cambio: se informa al usuario (mensaje
    * redactado por la RPC; ERROR_INTERNO trae SQLERRM → solo al log) y no se avisa.
    */
-  private exigirExitoRpc(data: unknown, contexto: string, mensajeGenerico: string): void {
+  private exigirExitoRpc(
+    data: unknown,
+    contexto: string,
+    mensajeGenerico: string,
+    accionGuarda?: () => AccionGuarda | null,
+  ): void {
     const res = data as RpcResultado | null;
     if (res?.exito !== false) return;
+    // El candado de la BD (traspaso aplicado) llega según la RPC como ERROR_GENERAL con su texto o como
+    // ERROR_INTERNO con `detalles.sqlstate = 'SPH02'`: en cualquier caso se responde el 409 de la guarda D13.
+    const accion = accionGuarda?.();
+    if (accion) this.traspasos.convertirChoqueBd(accion, res.mensaje, res.detalles?.sqlstate);
     if (res.codigo === 'ERROR_INTERNO') {
       this.logger.error(`RPC ${contexto} ERROR_INTERNO: ${res.mensaje ?? 'sin detalle'}`);
       throw new InternalServerErrorException(mensajeGenerico);

@@ -99,6 +99,8 @@ palabras_clave: [inversionista, arrendatario, propietario, propiedad, nave, parq
   mismo arrendatario. No entra dinero al banco. Se guarda en `arre_traspasos_deposito`; se hace al renovar o con el botón «Traspasar depósito».
 - **Complemento (del depósito):** lo que sí falta cobrar en efectivo del depósito del contrato nuevo = depósito nuevo − lo traspasado.
 - **Disponible (de un depósito):** lo que un contrato puede traspasar hoy = su depósito + lo recibido por traspaso − lo ya traspasado a otros.
+- **Candado del depósito (Arrendatarios, v2.86.0):** protección de la base de datos que impide cambiar, borrar o (en el contrato de origen) cambiar el pago
+  de un depósito de garantía que participa en un traspaso aplicado. Para editarlo hay que **revertir el traspaso** primero. Error: `TRASPASO_APLICADO`.
 
 ## Campos y banderas comunes
 

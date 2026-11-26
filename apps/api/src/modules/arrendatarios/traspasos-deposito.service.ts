@@ -136,6 +136,11 @@ export function respuestaDeCodigo(codigo: string, d: Detalles = {}): RespuestaCo
       return t(409, 'Hay otro traspaso al mismo contrato que lo dejó en 0. Revierte primero ese traspaso.');
     case 'YA_REVERTIDO':
       return t(409, 'Ese traspaso ya fue revertido.');
+    // 409 — la cuenta o el envío no pueden continuar
+    case 'ACTOR_INVALIDO':
+      return t(409, 'Tu cuenta no tiene ficha de usuario en el sistema. Pide que te den de alta para poder traspasar o revertir.');
+    case 'CLAVE_REVERTIDA':
+      return t(409, 'Este envío ya se había registrado y fue revertido. Cierra el formulario y ábrelo de nuevo para registrar otro traspaso.');
     // 409 — cambió mientras operabas
     case 'OCUPADO':
       return t(409, 'Otro usuario está modificando este depósito. Recarga e inténtalo de nuevo.');
@@ -411,6 +416,16 @@ export class TraspasosDepositoService {
         MENSAJE_GUARDA[accion],
         accion === 'eliminar_plan' ? 'PLAN_CON_TRASPASOS' : 'TRASPASO_APLICADO',
       );
+  }
+
+  /**
+   * Red de seguridad de la guarda D13: si entre la guarda y el cambio se coló un traspaso, el candado de la BD
+   * (trigger sobre `arrePdpDetalle`, error `TRASPASO_APLICADO`) rechaza el cambio; aquí se responde el mismo 409
+   * que da la guarda previa. Si el mensaje no es de ese candado, no hace nada.
+   */
+  convertirChoqueBd(accion: AccionGuarda, mensajeBd?: string | null, sqlstate?: unknown): void {
+    if (/TRASPASO_APLICADO/.test(mensajeBd ?? '') || sqlstate === 'SPH02')
+      throw excepcionConCodigo(409, MENSAJE_GUARDA[accion], 'TRASPASO_APLICADO');
   }
 
   /**

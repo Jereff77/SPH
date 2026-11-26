@@ -47,7 +47,7 @@ const MODULOS_DATOS: { modulo: string; claves: number[]; tablas: string[] }[] = 
       'arreConceptos', 'naves', 'parques',
       'v_arrendadasNaves', 'v_arreNavConPdp', 'v_arrenPdpMes', 'v_arrenPdpMesTotales',
       'v_arrepdpdet_totales', 'v_arreContratosUnMes', 'v_ContratosTresMeses',
-      'v_arrecontratosproximos',
+      'v_arrecontratosproximos', 'arre_traspasos_deposito',
     ],
   },
   {
@@ -192,6 +192,12 @@ export class ConsultasService {
       '- ARRENDAMIENTO de una nave: "arrenPropiedades"("idNave","idArrendador",status) — el arrendatario es "inversionista" con "idInversionista" = "idArrendador"; status=true = vínculo vigente. (Vista equivalente: "v_arrendadasNaves" con "idNave","idArrendatario","numNave","nomParque".)',
       '- Plan de pagos (ventas): "pdp" ← "pdpDetalle"("idPdpDet","idPdp","idInversionista","idPropiedad","idNave") ← "pagos"("idPdpDet") [pagos reales].',
       '- Plan de renta (arrendatarios): "arrePdp"("idArrendador") ← "arrePdpDetalle".',
+      // Solo para quien puede consultar la tabla (Arrendatarios o soporte): al resto no se le enseña ni su nombre.
+      ...(this.universo(perfil).has('arre_traspasos_deposito')
+        ? [
+      '- Traspaso de depósito de garantía (arrendatarios): el depósito de un plan es la fila de "arrePdpDetalle" con "numPartida" = 0 y concepto "Deposito Garantia"; su importe vigente está en "pm2". Cuando el depósito de un contrato anterior se pasa al nuevo queda UNA fila por origen en "arre_traspasos_deposito" ("idArrePdpOrigen" → "idArrePdpDestino", "monto", "moneda", "fecTraspaso", "nota", "estado" = \'aplicado\' o \'revertido\'): el "pm2" del destino BAJA en ese monto (por eso su depósito por cobrar es menor al contractual) y el origen NO se modifica. Para explicar por qué bajó un depósito usa solo filas con "estado" = \'aplicado\'; "pm2Antes" es el importe del destino antes de esa fila.',
+          ]
+        : []),
       'REGLAS SQL:',
       '- Solo SELECT. Identificadores camelCase SIEMPRE entre comillas dobles: "idInversionista", "nomParque", "pdpDetalle", "esTicket".',
       '- No uses tablas que no estén en la lista de arriba (el usuario no tiene acceso a otros módulos).',
