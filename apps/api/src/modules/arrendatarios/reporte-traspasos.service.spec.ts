@@ -3,7 +3,7 @@ import ExcelJS from 'exceljs';
 import type { ConfiguracionService } from '../configuracion/configuracion.service.js';
 import { textoPdf as limpiarTextoPdf } from './reporte-traspasos.export.js';
 import { exportarTraspasosQuerySchema } from './reporte-traspasos.filtros.js';
-import { MAX_FILAS_EXPORTACION, ReporteTraspasosService } from './reporte-traspasos.service.js';
+import { MAX_FILAS_EXPORTACION, MAX_FILAS_PDF, ReporteTraspasosService } from './reporte-traspasos.service.js';
 import { crearSupabaseFalso, type Fila } from './supabase-falso.testing-spec.js';
 import { TraspasosDepositoService } from './traspasos-deposito.service.js';
 
@@ -441,6 +441,17 @@ describe('ReporteTraspasosService.exportar: tope y rastro', () => {
     expect(e.message).toContain('filtros');
     // Con un filtro que lo acota, sí se genera.
     const ok = await svc.exportar(query({ formato: 'xlsx', filtros: JSON.stringify({ fecha: ['01/01/2020'] }) }), ACTOR);
+    expect(ok.buffer.length).toBeGreaterThan(0);
+  }, 60000);
+
+  it(`en PDF el tope es ${MAX_FILAS_PDF}: más → 400 que sugiere Excel; el mismo resultado sí sale en Excel`, async () => {
+    const muchos = Array.from({ length: MAX_FILAS_PDF + 1 }, (_, i) => traspaso(i + 1));
+    const { svc } = servicio(muchos);
+    const e = (await rechazo(svc.exportar(query({ formato: 'pdf' }), ACTOR))) as BadRequestException;
+    expect(e).toBeInstanceOf(BadRequestException);
+    expect(e.message).toContain('1,000');
+    expect(e.message).toContain('Excel');
+    const ok = await svc.exportar(query({ formato: 'xlsx' }), ACTOR);
     expect(ok.buffer.length).toBeGreaterThan(0);
   }, 60000);
 

@@ -326,6 +326,7 @@ export function invalidarTraspasos(qc: QueryClient): void {
     'arre-depositos',
     'arre-cob-pagos',
     'arre-rep-ec-corrida',
+    'arre-rep-traspasos',
     'notas',
   ]) {
     void qc.invalidateQueries({ queryKey: [k] });

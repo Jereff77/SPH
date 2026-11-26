@@ -41,6 +41,11 @@ export interface ArchivoExportado {
 
 /** Máximo de traspasos que entran en un archivo; más que eso → 400 con instrucción de acotar con filtros. */
 export const MAX_FILAS_EXPORTACION = 5000;
+/**
+ * Máximo para PDF. Armar el PDF es CPU síncrona que bloquea el hilo del servidor (medido el 2026-11-26: 5,000 filas = 3.9 s y 13 MB;
+ * el Excel de 5,000 filas tarda 0.7 s). Con 1,000 filas el PDF ronda 0.8 s; para más, se pide Excel o se acotan los filtros.
+ */
+export const MAX_FILAS_PDF = 1000;
 /** Tope defensivo de lectura de la tabla (hoy tiene decenas de filas; esto solo evita una lectura sin fin). */
 const MAX_FILAS_LECTURA = 20_000;
 const TAM_PAGINA = 1000;
@@ -235,6 +240,10 @@ export class ReporteTraspasosService {
     if (filtradas.length > MAX_FILAS_EXPORTACION)
       throw new BadRequestException(
         `El reporte tiene ${filtradas.length.toLocaleString('es-MX')} traspasos y el máximo para exportar es ${MAX_FILAS_EXPORTACION.toLocaleString('es-MX')}. Acota el reporte con filtros o con la búsqueda e inténtalo de nuevo.`,
+      );
+    if (q.formato === 'pdf' && filtradas.length > MAX_FILAS_PDF)
+      throw new BadRequestException(
+        `El reporte tiene ${filtradas.length.toLocaleString('es-MX')} traspasos y el PDF admite como máximo ${MAX_FILAS_PDF.toLocaleString('es-MX')}. Descárgalo en Excel o acota el reporte con filtros o con la búsqueda.`,
       );
 
     const filtrosTexto = describirFiltros(q.filtros, q.q);

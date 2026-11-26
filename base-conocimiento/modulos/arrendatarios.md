@@ -802,7 +802,7 @@ rechaza con «El mes de inicio debe estar entre 1 y 12» aunque el plan dure 36 
   Quien solo tiene la 25 no ve la pestaña pero la API sí le deja exportar (los botones se ocultan sin ninguna de las dos).
 - **Exportación (la arma el servidor):** el navegador manda solo el **estado de filtros** (`formato`, `filtros`, `q`, `orden`); el servidor vuelve a consultar, aplica los mismos
   filtros y genera el archivo (`traspasos-deposito_AAAA-MM-DD.xlsx|pdf`), que **imprime los filtros activos** y los totales por divisa. Excel (`exceljs`): 16 columnas con importes
-  numéricos y autofiltro; PDF (`jspdf` + `jspdf-autotable`, A4 horizontal, 10 columnas como la pantalla, con número de página). Tope de **5,000 filas** (400 con mensaje claro si se excede).
+  numéricos y autofiltro; PDF (`jspdf` + `jspdf-autotable`, A4 horizontal, 10 columnas como la pantalla, con número de página). Tope de **5,000 filas** en Excel y de **1,000 en PDF** (armar el PDF bloquea el servidor: medido, 5,000 filas = 3.9 s; con más se responde 400 con mensaje claro y se sugiere Excel o acotar con filtros).
 - **Rastro:** cada exportación escribe una fila en la bitácora de actividad (`actividad`, `nomwidget = 'ExportarReporteTraspasos'`): quién, cuándo, formato, nº de filas y filtros.
   Si ese registro falla, la descarga no se corta (queda en el log del servidor).
 - **Técnico:** API `reporte-traspasos.service.ts` (`listar()`, `exportar()`), `reporte-traspasos.filtros.ts` (`aplicarFiltros` pura + Zod), `reporte-traspasos.export.ts`; rutas
@@ -820,7 +820,7 @@ Diseño, mockup de 8 marcos y SQL probado quedan **archivados** en `docs/traspas
 ## Para el agente de soporte
 - **"Me dice que lo traspasable supera el depósito del contrato nuevo" / "EXCEDE_DESTINO"** → los depósitos elegidos suman más que el depósito nuevo: el sistema no devuelve excedentes; quita un contrato de la lista o ajusta el depósito del plan nuevo, y la devolución de lo que sobra se hace fuera de la plataforma.
 - **"No veo la pestaña Traspasos de depósito"** → requiere la clave **20** de Arrendatarios (igual que las otras pestañas de Reportes).
-- **"No me deja exportar el reporte de traspasos"** → la exportación pide la clave **20 o 25**; sin ninguna de las dos los botones «Excel»/«PDF» no aparecen. Si pasa de 5,000 filas, filtra primero.
+- **"No me deja exportar el reporte de traspasos"** → la exportación pide la clave **20 o 25**; sin ninguna de las dos los botones «Excel»/«PDF» no aparecen. Si pasa de 1,000 filas en PDF (o de 5,000 en Excel), filtra primero o usa Excel.
 - **"¿Quién hizo este traspaso / quién lo revirtió?"** → en el reporte «Traspasos de depósito» (columnas «Registrado por» y «Revertido por», con fecha, hora y motivo).
 - **"Me dice «Este depósito participa en un traspaso aplicado»" / "no me deja editar o borrar el depósito"** → el contrato está en un traspaso aplicado:
   la partida de depósito ya no se puede cambiar ni su pago tocarse. Quien tenga la clave 25 debe **revertir el traspaso** (franja «Depósito de garantía»,
