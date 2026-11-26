@@ -469,7 +469,8 @@ export class TraspasosDepositoService {
       }));
   }
 
-  private async nombresDe(uids: string[]): Promise<Map<string, string>> {
+  /** Nombre visible (solo nombre, sin correo) de los usuarios dados, desde `catUsers`. Lo reutiliza el reporte de traspasos. */
+  async nombresDe(uids: string[]): Promise<Map<string, string>> {
     const nombres = new Map<string, string>();
     const ids = [...new Set(uids.filter((u) => UUID_RE.test(u)))];
     if (ids.length === 0) return nombres;

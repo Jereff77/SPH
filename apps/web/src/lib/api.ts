@@ -119,6 +119,7 @@ async function request<T>(
   path: string,
   body?: unknown,
   isRetry = false,
+  formato: 'json' | 'blob' = 'json',
 ): Promise<T> {
   // Modo "Ver como" (solo lectura): se bloquea cualquier mutación de negocio.
   // Las operaciones de sesión (/auth/refresh, /auth/logout) siguen permitidas.
@@ -157,7 +158,7 @@ async function request<T>(
     path.startsWith('/auth/refresh') || path.startsWith('/auth/login');
   if (res.status === 401 && !isRetry && !esAuthPrimitivo) {
     const ok = await refreshAccessToken();
-    if (ok) return request<T>(method, path, body, true);
+    if (ok) return request<T>(method, path, body, true, formato);
     onSessionExpired?.();
     throw new ApiRequestError(401, 'Sesión expirada');
   }
@@ -175,11 +176,14 @@ async function request<T>(
   }
 
   if (res.status === 204) return undefined as T;
+  if (formato === 'blob') return (await res.blob()) as T;
   return (await res.json()) as T;
 }
 
 export const api = {
   get: <T>(path: string) => request<T>('GET', path),
+  /** GET de un archivo (Excel, PDF…): misma sesión, renovación de token y errores que `get`, pero devuelve el binario. */
+  getBlob: (path: string) => request<Blob>('GET', path, undefined, false, 'blob'),
   post: <T>(path: string, body?: unknown) => request<T>('POST', path, body),
   /** POST con archivos (multipart/form-data). */
   postForm: <T>(path: string, form: FormData) => request<T>('POST', path, form),

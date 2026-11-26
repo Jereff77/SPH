@@ -18,11 +18,13 @@ import {
 import { configuracionApi } from '@/features/configuraciones/configuracion.api';
 import { exportarCSV } from './csv-export';
 import { exportarPDF, exportarPDFEstadoCuenta } from './reportes-arre-export';
+import { TraspasosDepositoTab } from './TraspasosDepositoReporteTab';
 
 const TABS: TabDef[] = [
   { id: 'vencimientos', label: 'Vencimientos' },
   { id: 'estado', label: 'Estado de Cuenta' },
   { id: 'cancelaciones', label: 'Cancelaciones Anticipadas' },
+  { id: 'traspasos', label: 'Traspasos de depósito' },
 ];
 
 export function ReportesArrePage() {
@@ -35,6 +37,7 @@ export function ReportesArrePage() {
         {tab === 'vencimientos' && <VencimientosTab />}
         {tab === 'estado' && <EstadoCuentaTab />}
         {tab === 'cancelaciones' && <CancelacionesTab />}
+        {tab === 'traspasos' && <TraspasosDepositoTab />}
       </div>
     </div>
   );

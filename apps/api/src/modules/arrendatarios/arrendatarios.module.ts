@@ -12,6 +12,7 @@ import { IncrementosNotificadorService } from './incrementos-notificador.service
 import { ResponsablesService } from './responsables.service.js';
 import { HistorialPlanService } from './historial-plan.service.js';
 import { TraspasosDepositoService } from './traspasos-deposito.service.js';
+import { ReporteTraspasosService } from './reporte-traspasos.service.js';
 import { SseAuthGuard } from '../cxp/sse-auth.guard.js';
 import { InvitacionesModule } from '../invitaciones/invitaciones.module.js';
 import { ParquesModule } from '../parques/parques.module.js';
@@ -49,6 +50,7 @@ import { NotasModule } from '../notas/notas.module.js';
     ResponsablesService,
     HistorialPlanService,
     TraspasosDepositoService,
+    ReporteTraspasosService,
     SseAuthGuard,
   ],
 })

@@ -1,6 +1,7 @@
 export type Celda = string | number | null | undefined;
 
-function descargar(nombre: string, blob: Blob) {
+/** Descarga un archivo en el navegador (enlace temporal a un blob). Lo usan el CSV y los archivos que arma el servidor. */
+export function descargar(nombre: string, blob: Blob) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

@@ -425,6 +425,70 @@ export interface VencimientoReporteRow {
   moneda: string | null;
 }
 
+/** Columnas del reporte «Traspasos de depósito» (lista blanca de filtros y de orden; igual en el API). */
+export type ColumnaTraspaso =
+  | 'fecha'
+  | 'arrendatario'
+  | 'contratoOrigen'
+  | 'contratoDestino'
+  | 'monto'
+  | 'dejoEnCero'
+  | 'estado'
+  | 'nota'
+  | 'registradoPor'
+  | 'revertidoPor';
+
+/** Fila del reporte «Traspasos de depósito»: un traspaso (una fila por contrato de origen → destino). */
+export interface TraspasoReporteRow {
+  id: string;
+  /** `aaaa-mm-dd`. */
+  fecTraspaso: string;
+  arrendatario: string;
+  /** «Nave 12 · Acupark II». */
+  contratoOrigen: string;
+  /** «01/12/2023 – 30/11/2026» (vacío si no se pudo identificar). */
+  vigenciaOrigen: string;
+  contratoDestino: string;
+  vigenciaDestino: string;
+  monto: number;
+  moneda: string;
+  /** El traspaso dejó en 0 el depósito del contrato nuevo. */
+  dejoEnCero: boolean;
+  estado: 'aplicado' | 'revertido';
+  nota: string;
+  registradoPor: string;
+  /** `aaaa-mm-ddTHH:mm` en hora de México (se muestra literal con `fechaCorta(x, true)`). */
+  fechaRegistro: string;
+  revertidoPor: string | null;
+  fechaReversion: string | null;
+  motivoReversion: string | null;
+  /** Texto de cada columna para filtrar: lo que lista el filtro Excel y lo que se manda al exportar. */
+  filtro: Record<ColumnaTraspaso, string>;
+  /** Arrendatario, nave, parque y nota sin acentos y en minúsculas (buscador general). */
+  busqueda: string;
+}
+
+export interface TotalesTraspasos {
+  aplicados: number;
+  revertidos: number;
+  /** Monto traspasado por divisa, solo de los aplicados (MXN y USD nunca se suman). */
+  porDivisa: Array<{ moneda: string; monto: number }>;
+}
+
+export interface ReporteTraspasos {
+  filas: TraspasoReporteRow[];
+  totales: TotalesTraspasos;
+}
+
+/** Estado de filtros de la tabla que se manda al exportar (el servidor vuelve a consultar y filtra). */
+export interface ExportarTraspasosParams {
+  formato: 'xlsx' | 'pdf';
+  /** `{ columna: [valores seleccionados] }`; solo las columnas con filtro activo. */
+  filtros: Partial<Record<ColumnaTraspaso, string[]>>;
+  q: string;
+  orden?: { col: ColumnaTraspaso; dir: 'asc' | 'desc' };
+}
+
 /** Plan (arrePdp) de una nave para el selector del estado de cuenta. */
 export interface EstadoCuentaPlanOpcion {
   idArrePdp: string;
@@ -713,6 +777,19 @@ export const arrendatariosApi = {
     api.get<EstadoCuentaNave[]>('/arrendatarios/reportes/estado-cuenta/opciones'),
   estadoCuentaCorrida: (idArrePdp: string) =>
     api.get<EstadoCuentaCorrida>(`/arrendatarios/reportes/estado-cuenta/${idArrePdp}`),
+  /** Todos los traspasos de depósito (sin filtros: la tabla filtra por columna en memoria) + totales por divisa. */
+  reporteTraspasos: () => api.get<ReporteTraspasos>('/arrendatarios/reportes/traspasos-deposito'),
+  /**
+   * Excel o PDF del reporte, armado por el servidor: se manda SOLO el estado de filtros (nunca filas) y el
+   * servidor vuelve a consultar. Devuelve el archivo.
+   */
+  exportarReporteTraspasos: (p: ExportarTraspasosParams) => {
+    const qs = new URLSearchParams({ formato: p.formato });
+    if (Object.keys(p.filtros).length > 0) qs.set('filtros', JSON.stringify(p.filtros));
+    if (p.q.trim()) qs.set('q', p.q.trim());
+    if (p.orden) qs.set('orden', `${p.orden.col}:${p.orden.dir}`);
+    return api.getBlob(`/arrendatarios/reportes/traspasos-deposito/exportar?${qs.toString()}`);
+  },
 
   // Config
   datos: (id: string) => api.get<DatosGeneralesArre>(`/arrendatarios/${id}/datos`),

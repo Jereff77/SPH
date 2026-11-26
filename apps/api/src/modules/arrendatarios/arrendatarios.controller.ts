@@ -10,15 +10,19 @@ import {
   Post,
   Query,
   Res,
+  StreamableFile,
   UploadedFile,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import type { Response } from 'express';
+import type { ZodSchema } from 'zod';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { PlanesArreService } from './planes-arre.service.js';
 import { CobranzaService } from './cobranza.service.js';
 import { ReportesArreService } from './reportes-arre.service.js';
+import { ReporteTraspasosService } from './reporte-traspasos.service.js';
+import { exportarTraspasosQuerySchema, type ExportarTraspasosQuery } from './reporte-traspasos.filtros.js';
 import { HistorialPlanService } from './historial-plan.service.js';
 import { TraspasosDepositoService } from './traspasos-deposito.service.js';
 import {
@@ -102,6 +106,7 @@ export class ArrendatariosController {
     private readonly planes: PlanesArreService,
     private readonly cobranza: CobranzaService,
     private readonly reportes: ReportesArreService,
+    private readonly reporteTraspasos: ReporteTraspasosService,
     private readonly historialPlan: HistorialPlanService,
     private readonly traspasos: TraspasosDepositoService,
   ) {}
@@ -448,6 +453,44 @@ export class ArrendatariosController {
   @RequierePermiso(20)
   estadoCuentaCorrida(@Param('idArrePdp') idArrePdp: string) {
     return this.reportes.estadoCuentaCorrida(idArrePdp);
+  }
+
+  /**
+   * Reporte «Traspasos de depósito»: TODAS las filas (sin filtros; la tabla web filtra por columna en memoria)
+   * y los totales por divisa. Solo lectura. Clave 20.
+   */
+  @Get('reportes/traspasos-deposito')
+  @RequierePermiso(20)
+  reporteTraspasosDeposito() {
+    return this.reporteTraspasos.listar();
+  }
+
+  /**
+   * Exporta el reporte a Excel/PDF. ⛔ La arma el servidor: el cliente solo manda `formato` y el ESTADO de
+   * filtros (`filtros` = JSON `{columna: [valores]}`, `q` = búsqueda, `orden` = `columna:asc|desc`), validado con
+   * Zod; el servidor vuelve a consultar y filtrar. Clave 20 o 25 (cualquiera; acuerdo con Jereff, 2026-11-25).
+   */
+  @Get('reportes/traspasos-deposito/exportar')
+  @RequierePermiso(20, 25)
+  async exportarTraspasosDeposito(
+    @CurrentUser() actor: AuthUser,
+    // El esquema transforma la entrada (JSON de filtros → objeto): el pipe pide entrada = salida, de ahí el tipado por su salida.
+    @Query(
+      new ZodValidationPipe(
+        exportarTraspasosQuerySchema as unknown as ZodSchema<ExportarTraspasosQuery>,
+        'DATOS_INVALIDOS',
+      ),
+    )
+    q: ExportarTraspasosQuery,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StreamableFile> {
+    const a = await this.reporteTraspasos.exportar(q, actor.uid);
+    res.set({
+      'Content-Type': a.contentType,
+      'Content-Disposition': `attachment; filename="${a.nombre}"`,
+      'Cache-Control': 'no-store',
+    });
+    return new StreamableFile(a.buffer);
   }
 
   // ============================ Cobranza (10) ============================
