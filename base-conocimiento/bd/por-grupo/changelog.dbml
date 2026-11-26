@@ -1,0 +1,24 @@
+// Grupo: Changelog / Novedades
+// Versiones del ERP v2 (SemVer) y sus notas de cambios; solo la lee el backend.
+// GENERADO — NO EDITAR A MANO. Tablas externas aparecen solo con su PK (referencia).
+
+Table "v2_changelog" [note: 'Changelog / versiones del ERP v2 (SemVer). Objeto nuevo v2; solo lo lee el backend (service_role). El frontend lo consume por GET /api/changelog. RLS: habilitado.'] {
+  "id" bigint [pk]
+  "version" text [not null, unique]
+  "fecha" date [not null]
+  "titulo" text
+  "cambios" jsonb [not null, default: '[]']
+  "publicada" boolean [not null, default: true]
+  "creadoEn" timestamptz [not null, default: `now()`]
+  "creadoPor" uuid
+  "fum" timestamptz
+  "fumUser" uuid
+
+  indexes {
+    "fecha" [name: 'ix_v2_changelog_fecha']
+  }
+}
+
+
+
+

@@ -1,0 +1,390 @@
+// Grupo: CRM / Leads (stub en v2)
+// CRM de v1: leads y leads por aprobar, etapas, orígenes, campañas, tipos de cliente/operación/venta, historial de etapas, actividades, agenda y tareas. En v2 el módulo es stub (sin pantallas): las tablas se conservan y el agente puede consultarlas.
+// GENERADO — NO EDITAR A MANO. Tablas externas aparecen solo con su PK (referencia).
+
+Table "activity_history" [note: 'RLS: habilitado.'] {
+  "id" uuid [pk, default: `gen_random_uuid()`]
+  "created_at" timestamptz [not null, default: `now()`]
+  "lead_id" uuid [not null]
+  "name" text
+  "activity_date" timestamp
+  "message" text
+  "heat_level" smallint
+  "uidr" uuid
+  "type" text
+  "fechaAgenda" timestamptz
+  "docs" jsonb
+}
+
+Table "agenda" [note: 'RLS: habilitado.'] {
+  "created_at" timestamptz [not null, default: `now()`]
+  "user_ref" uuid
+  "name" text
+  "description" text
+  "lead_name" text
+  "date" timestamp
+  "duration" smallint
+  "ref" text
+  "id" uuid [default: `gen_random_uuid()`]
+}
+
+Table "clasificaciones" [note: 'RLS: habilitado.'] {
+  "idClasificacion" bigint [pk]
+  "nombre" text [not null]
+  "descripcion" text
+  "fc" timestamp [not null, default: `now()`]
+  "status" boolean [not null, default: true]
+}
+
+Table "crm_Agenda" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "fechaAgenda" timestamptz
+  "id" uuid
+  "uidr" uuid
+  "status" boolean
+  "fc" timestamp
+  "nombreLead" text
+  "telefono" text
+  "correo" text
+  "idInmobiliaria" uuid
+  "fechaContacto" timestamp
+  "fechaRegistro" timestamp
+  "mensaje" text
+  "uidRC" uuid
+  "idEtapa" bigint
+  "idOrigen" bigint
+  "idTipoCliente" bigint
+  "idTipoOperacion" bigint
+  "idTipoVenta" bigint
+  "Etapa" text
+  "Origen" text
+  "tipoCliente" text
+  "tipoOperacion" text
+  "tipoVenta" text
+  "nomRC" text
+  "valor" "double precision"
+  "Aprobado" boolean
+  "idAsesorInm" uuid
+}
+
+Table "crm_Encuestas" [note: 'RLS: habilitado.'] {
+  "id" bigint [pk]
+  "fc" timestamptz [not null, default: `now()`]
+  "uidc" uuid
+  "titulo" text
+  "status" boolean [not null, default: true]
+  "bkColor" text [not null, default: '#FFFFFF']
+  "txtColor" text [not null, default: '#000000']
+}
+
+Table "crm_Etapas" [note: 'etapas del cliente RLS: habilitado.'] {
+  "id" bigint [pk]
+  "fc" timestamptz [not null, default: `now()`]
+  "uidr" uuid [not null]
+  "titulo" text [not null]
+  "bkColor" text [not null, default: '#39d2c0']
+  "txtColor" text [not null, default: '#ffffff']
+  "orden" smallint [not null]
+  "status" boolean [not null, default: true]
+  "Posicion" text [not null, default: 'medio']
+}
+
+Table "crm_Origen" [note: 'RLS: habilitado.'] {
+  "id" bigint [pk]
+  "fc" timestamptz [not null, default: `now()`]
+  "uidc" uuid
+  "titulo" text
+  "status" boolean [not null, default: true]
+  "bkColor" text [not null, default: '#ffffff']
+  "txtColor" text [not null, default: '#000000']
+}
+
+Table "crm_Recepcion" [note: 'Medios de Recepcion RLS: habilitado.'] {
+  "id" bigint [pk]
+  "fc" timestamptz [not null, default: `now()`]
+  "uidc" uuid
+  "titulo" text
+  "status" boolean [not null, default: true]
+  "bkColor" text [not null, default: '#FFFFFF']
+  "txtColor" text [not null, default: '#000000']
+}
+
+Table "crm_campania" [note: 'Campaña o anuncio RLS: habilitado.'] {
+  "id" bigint [pk]
+  "fc" timestamptz [not null, default: `now()`]
+  "uidc" uuid [not null]
+  "titulo" text [not null]
+  "status" boolean [not null, default: true]
+  "bkColor" text [not null, default: '#ffffff']
+  "txtColor" text [not null, default: '#000000']
+}
+
+Table "crm_config" [note: 'RLS: habilitado.'] {
+  "id" text [pk]
+  "valor" text
+  "fc" timestamptz [not null, default: `now()`]
+  "fum" timestamptz
+}
+
+Table "crm_historial_etapas" [note: 'RLS: habilitado.'] {
+  "id" bigint [pk, increment]
+  "fc" timestamptz [not null, default: `now()`]
+  "idLead" uuid [not null]
+  "idEtapaAnt" bigint
+  "idEtapaNva" bigint [not null]
+  "uidr" uuid [not null]
+  "motivo" text
+}
+
+Table "crm_incidencias" [note: 'RLS: habilitado.'] {
+  "id" bigint [pk]
+  "fc" timestamptz [not null, default: `now()`]
+  "status" boolean [default: true]
+  "idMensaje" text
+  "fecha" text
+  "date" timestamp
+  "messageid" text
+  "from" text
+  "to" text
+  "subject" text
+  "cuerpoPlano" text
+  "textasHtml" text
+  "reference" text
+  "cadena" boolean [default: true]
+  "fum" timestamp
+}
+
+Table "crm_lead_naves" [note: 'RLS: habilitado.'] {
+  "id" uuid [pk, default: `gen_random_uuid()`]
+  "fc" timestamptz [not null, default: `now()`]
+  "fum" timestamptz
+  "idLead" uuid [not null]
+  "idNave" text [not null]
+  "uidr" uuid
+  "precio" "double precision" [not null, default: 0]
+  "condiciones" text
+  "resultado" text [not null, default: 'presentada']
+  "status" boolean [not null, default: true]
+}
+
+Table "crm_tipoActividad" [note: 'RLS: habilitado.'] {
+  "id" bigint [pk]
+  "fc" timestamptz [not null, default: `now()`]
+  "titulo" text [not null]
+  "icono" text
+  "status" boolean [not null, default: true]
+}
+
+Table "crm_tipoCliente" [note: 'RLS: habilitado.'] {
+  "id" bigint [pk]
+  "fc" timestamptz [not null, default: `now()`]
+  "uidc" uuid
+  "titulo" text
+  "status" boolean [not null, default: true]
+  "bkColor" text [not null, default: '#ffffff']
+  "txtColor" text [not null, default: '#000000']
+}
+
+Table "crm_tipoOperaciones" [note: 'RLS: habilitado.'] {
+  "id" bigint [pk]
+  "fc" timestamptz [not null, default: `now()`]
+  "uidc" uuid
+  "titulo" text
+  "status" boolean [not null, default: true]
+}
+
+Table "crm_tipoVenta" [note: 'RLS: habilitado.'] {
+  "id" bigint [pk]
+  "fc" timestamptz [not null, default: `now()`]
+  "uidc" uuid
+  "idTipoOperacion" bigint [not null]
+  "titulo" text
+  "status" boolean [not null, default: true]
+}
+
+Table "leads" [note: 'RLS: habilitado.'] {
+  "id" uuid [pk, default: `gen_random_uuid()`]
+  "uidr" uuid [not null, default: '896f01e5-283f-4bdb-b3f3-11381adedb30']
+  "status" boolean [not null, default: true]
+  "fc" timestamp [not null, default: `now()`]
+  "nombreLead" text
+  "telefono" text
+  "correo" text
+  "idInmobiliaria" uuid
+  "fechaContacto" timestamp [default: `now()`]
+  "fechaRegistro" timestamp [default: `now()`]
+  "mensaje" text
+  "uidRC" uuid [note: 'Responsable comercial']
+  "idEtapa" bigint
+  "idOrigen" bigint [not null, default: '0']
+  "idTipoCliente" bigint [not null, default: '0']
+  "idTipoOperacion" bigint [default: '0']
+  "idTipoVenta" bigint
+  "Etapa" text
+  "Origen" text
+  "tipoCliente" text
+  "tipoOperacion" text
+  "tipoVenta" text
+  "nomRC" text [default: 'Sin asignar']
+  "valor" "double precision" [default: '0']
+  "Aprobado" boolean [default: false, note: 'marca los leads que son aprobados para estar con los asesores']
+  "idAsesorInm" uuid
+  "idCampania" bigint
+}
+
+Table "leads_porAprobar" [note: 'Esta tabla guarda temporalmente los leads que se capturan por el link y estan pendientes de aprobación RLS: habilitado.'] {
+  "id" uuid [pk, default: `gen_random_uuid()`]
+  "uidr" uuid
+  "status" boolean [not null, default: true]
+  "fc" timestamp [not null, default: `now()`]
+  "nombreLead" text
+  "telefono" text
+  "correo" text
+  "idInmobiliaria" uuid
+  "fechaContacto" timestamp [default: `now()`]
+  "fechaRegistro" timestamptz [not null]
+  "mensaje" text
+  "uidRC" uuid [note: 'Responsable comercial']
+  "idEtapa" bigint
+  "idOrigen" bigint
+  "idTipoCliente" bigint
+  "idTipoOperacion" bigint
+  "idTipoVenta" bigint
+  "Etapa" text
+  "Origen" text
+  "tipoCliente" text
+  "tipoOperacion" text
+  "tipoVenta" text
+  "nomRC" text [not null, default: 'Sin asignar']
+  "valor" "double precision" [default: '0']
+  "aprobado" boolean
+  "idAsesorInm" uuid
+  "superficie" text [not null]
+  "KVAs" text [not null]
+  "ubicacion" text [not null, default: 'Indistinto']
+  "personaFisica" boolean [not null]
+  "uid_autorizador" uuid
+  "fecha_autorizacion" timestamptz
+  "motivo_rechazo" text
+}
+
+Table "seguimientoComentarios" [note: 'RLS: habilitado.'] {
+  "idComentario" text [pk]
+  "uidr" text
+  "status" boolean
+  "fc" timestamp [not null, default: `now()`]
+  "idCliente" text
+  "idLead" text
+  "comentario" text
+  "fechaComentario" date
+}
+
+Table "tareas" [note: 'RLS: habilitado.'] {
+  "id" bigint [pk]
+  "fc" timestamptz [not null, default: `now()`]
+  "uid" text
+  "status" boolean [default: true]
+  "titulo" text
+  "Descripcion" text
+  "fechaEntrega" date
+  "uidAsignado" text
+  "statusTarea" smallint
+  "publica" boolean [default: true]
+  "prioridad" smallint
+  "uidSolicito" text
+}
+
+Table "tareas_Notas" [note: 'RLS: habilitado.'] {
+  "id" bigint [pk]
+  "fc" timestamp [not null, default: `now()`]
+  "uid" text
+  "idTarea" bigint
+  "comentarios" text
+}
+
+Table "v_actividades_completo" [note: 'VISTA MATERIALIZADA de solo lectura. RLS: NO habilitado.'] {
+  "id" uuid
+  "tipo_actividad" text
+  "fecha" timestamp
+  "nombre" text
+  "mensaje" text
+  "nivel_calor" smallint
+  "nombreLead" text
+  "etapa" text
+  "responsable_comercial" text
+
+  indexes {
+    "id" [name: 'idx_actividades_completo_id', unique]
+    "fecha" [name: 'idx_actividades_fecha']
+    "tipo_actividad" [name: 'idx_actividades_tipo']
+  }
+}
+
+Table "v_leads_completo" [note: 'VISTA MATERIALIZADA de solo lectura. RLS: NO habilitado.'] {
+  "lead_id" uuid
+  "nombreLead" text
+  "telefono" text
+  "correo" text
+  "lead_status" boolean
+  "fecha_creacion" timestamp
+  "valor" "double precision"
+  "responsable_comercial" text
+  "etapa" text
+  "origen" text
+  "tipo_cliente" text
+  "tipo_operacion" text
+  "tipo_venta" text
+
+  indexes {
+    "etapa" [name: 'idx_leads_completo_etapa']
+    "fecha_creacion" [name: 'idx_leads_completo_fecha']
+    "lead_id" [name: 'idx_leads_completo_lead_id', unique]
+    "origen" [name: 'idx_leads_completo_origen']
+    "responsable_comercial" [name: 'idx_leads_completo_responsable']
+    "tipo_cliente" [name: 'idx_leads_completo_tipo_cliente']
+  }
+}
+
+Table "catAsesoresInm" [note: 'RLS: habilitado. Tabla de otro grupo (Clientes (padrón)) — se muestra como referencia.'] {
+  "id" uuid [pk, default: `gen_random_uuid()`]
+}
+
+Table "catInmobiliarias" [note: 'RLS: habilitado. Tabla de otro grupo (Clientes (padrón)) — se muestra como referencia.'] {
+  "idInmobiliaria" uuid [pk, default: `gen_random_uuid()`]
+}
+
+Table "catUsers" [note: 'RLS: habilitado. Tabla de otro grupo (Usuarios y permisos) — se muestra como referencia.'] {
+  "uid" uuid [pk, default: `gen_random_uuid()`]
+}
+
+Ref: "activity_history"."lead_id" > "leads"."id" [delete: cascade]
+Ref: "activity_history"."uidr" > "catUsers"."uid"
+Ref: "agenda"."user_ref" > "catUsers"."uid"
+Ref: "crm_Etapas"."uidr" > "catUsers"."uid"
+Ref: "crm_campania"."uidc" > "catUsers"."uid"
+Ref: "crm_historial_etapas"."idEtapaAnt" > "crm_Etapas"."id"
+Ref: "crm_historial_etapas"."idEtapaNva" > "crm_Etapas"."id"
+Ref: "crm_historial_etapas"."idLead" > "leads"."id" [delete: cascade]
+Ref: "crm_historial_etapas"."uidr" > "catUsers"."uid"
+Ref: "crm_lead_naves"."idLead" > "leads"."id" [delete: cascade]
+Ref: "crm_lead_naves"."uidr" > "catUsers"."uid"
+Ref: "crm_tipoVenta"."idTipoOperacion" > "crm_tipoOperaciones"."id" [delete: restrict]
+Ref: "leads"."idAsesorInm" > "catAsesoresInm"."id" [delete: restrict]
+Ref: "leads"."idCampania" > "crm_campania"."id"
+Ref: "leads"."idEtapa" > "crm_Etapas"."id" [delete: restrict]
+Ref: "leads"."idInmobiliaria" > "catInmobiliarias"."idInmobiliaria" [delete: restrict]
+Ref: "leads"."idOrigen" > "crm_Origen"."id"
+Ref: "leads"."idTipoCliente" > "crm_tipoCliente"."id"
+Ref: "leads"."idTipoOperacion" > "crm_tipoOperaciones"."id"
+Ref: "leads"."idTipoVenta" > "crm_tipoVenta"."id"
+Ref: "leads"."uidRC" > "catUsers"."uid"
+Ref: "leads"."uidr" > "catUsers"."uid"
+Ref: "leads_porAprobar"."idAsesorInm" > "catAsesoresInm"."id" [delete: restrict]
+Ref: "leads_porAprobar"."idEtapa" > "crm_Etapas"."id"
+Ref: "leads_porAprobar"."idInmobiliaria" > "catInmobiliarias"."idInmobiliaria" [delete: restrict]
+Ref: "leads_porAprobar"."idOrigen" > "crm_Origen"."id"
+Ref: "leads_porAprobar"."idTipoCliente" > "crm_tipoCliente"."id"
+Ref: "leads_porAprobar"."idTipoOperacion" > "crm_tipoOperaciones"."id"
+Ref: "leads_porAprobar"."idTipoVenta" > "crm_tipoVenta"."id"
+Ref: "leads_porAprobar"."uid_autorizador" > "catUsers"."uid"
+Ref: "leads_porAprobar"."uidr" > "catUsers"."uid"
+Ref: "tareas_Notas"."idTarea" > "tareas"."id" [delete: cascade]

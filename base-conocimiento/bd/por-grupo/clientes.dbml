@@ -1,0 +1,144 @@
+// Grupo: Clientes (padrón)
+// Padrón único de personas y empresas: la tabla inversionista es la base de propietarios, arrendatarios, tickets y usuarios finales (se distinguen por banderas). Incluye sus documentos, razones sociales (catEmpresas), inmobiliarias y asesores.
+// GENERADO — NO EDITAR A MANO. Tablas externas aparecen solo con su PK (referencia).
+
+Table "catAsesoresInm" [note: 'RLS: habilitado.'] {
+  "id" uuid [pk, default: `gen_random_uuid()`]
+  "fc" timestamp [not null, default: `now()`]
+  "status" boolean [not null, default: true]
+  "uidr" uuid
+  "idInmobiliaria" uuid
+  "nombre" text [not null]
+  "telefono" text [not null, unique]
+  "a" text [not null, unique, note: 'Iniciales del asesor']
+  "correo" text
+}
+
+Table "catEmpresas" [note: 'catalogo de empresas RLS: habilitado.'] {
+  "idEmpresa" text [pk]
+  "fc" timestamp [not null, default: `now()`]
+  "uidc" text
+  "status" boolean [not null, default: true]
+  "personalidad" smallint [not null, default: '0']
+  "razonSocial" text [not null]
+  "rfc" text [not null, unique]
+  "correo" text
+  "web" text
+  "giro" text
+  "regimen" bigint [not null]
+  "usoCFDI" text [not null]
+  "idInversionista" text
+}
+
+Table "catInmobiliarias" [note: 'RLS: habilitado.'] {
+  "idInmobiliaria" uuid [pk, default: `gen_random_uuid()`]
+  "fc" timestamp [not null, default: `now()`]
+  "status" boolean [not null, default: true]
+  "uidr" uuid
+  "nombre" text
+  "uidRC" uuid
+  "descripcion" text
+  "paginaWeb" text
+  "telefono" text
+  "correo" text
+  "nombreRepresentante" text
+  "telRepresentante" text
+  "correoRepresentante" text
+  "puestoRepresentante" text
+}
+
+Table "inversionista" [note: 'RLS: habilitado.'] {
+  "idUser" uuid [not null]
+  "fc" timestamp [not null, default: `now()`]
+  "status" boolean [default: true]
+  "idInversionista" text [pk]
+  "nombre" text [not null, default: '']
+  "apellido1" text [not null, default: '']
+  "apellido2" text [not null, default: '']
+  "fecNacimiento" date
+  "telefono" text [not null, default: '']
+  "correo" text
+  "RFC" text [not null, default: '']
+  "CURP" text [not null, default: '']
+  "razonsocial" text
+  "personalidad" text
+  "idContpac" text [not null, default: '']
+  "NomComercial" text [not null, default: '']
+  "tipoCliente" text [not null, default: '1000', note: 'Tipo de cliente: Inversionista | Arrendatario | Ticket | Prueba    en el mismo orden en que aparecen los conceptos 1 cuando sea true y 0 cuando sea false']
+  "inversionista" boolean [not null, default: false]
+  "arrendatario" boolean [not null, default: false]
+  "ticket" boolean [not null, default: false]
+  "pruebas" boolean [not null, default: false]
+  "idEmpresa" text [not null, default: '']
+  "idRegFiscal" bigint [not null, default: '0']
+  "idusoCFDI" text [not null, default: '']
+  "usuarioFinal" boolean [not null, default: false]
+
+  indexes {
+    "idInversionista" [name: 'idx_inversionista_id']
+    "razonsocial" [name: 'idx_inversionista_razonsocial']
+    "pruebas" [name: 'inversionista_pruebas_idx']
+  }
+}
+
+Table "inversionista_docs" [note: 'RLS: habilitado.'] {
+  "idUser" text
+  "fc" timestamp [default: `now()`]
+  "status" boolean [default: true]
+  "idDocumento" text [pk]
+  "idInversionista" text
+  "titulo" text
+  "descripcion" text
+  "urldoc" text
+}
+
+Table "v_detClientes" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "idInversionista" text
+  "nombre" text
+  "apellido1" text
+  "apellido2" text
+  "fecNacimiento" date
+  "telefono" text
+  "correo" text
+  "rfc_inversionista" text
+  "CURP" text
+  "razonsocial_inversionista" text
+  "personalidad_inversionista" text
+  "NomComercial" text
+  "tipoCliente" text
+  "inversionista" boolean
+  "arrendatario" boolean
+  "ticket" boolean
+  "pruebas" boolean
+  "idEmpresa" text
+  "razonsocial_empresa" text
+  "rfc_empresa" text
+  "correo_empresa" text
+  "web" text
+  "giro" text
+  "regimen" bigint
+  "usoCFDI" text
+  "idContpac" text
+  "personalidad_empresa" smallint
+}
+
+Table "catRegimenFiscal" [note: 'RLS: habilitado. Tabla de otro grupo (Catálogos de referencia) — se muestra como referencia.'] {
+  "clave" bigint [pk]
+}
+
+Table "catUsers" [note: 'RLS: habilitado. Tabla de otro grupo (Usuarios y permisos) — se muestra como referencia.'] {
+  "uid" uuid [pk, default: `gen_random_uuid()`]
+}
+
+Table "catUsoCFDI" [note: 'RLS: habilitado. Tabla de otro grupo (Catálogos de referencia) — se muestra como referencia.'] {
+  "clave" text [pk]
+}
+
+Ref: "catAsesoresInm"."idInmobiliaria" > "catInmobiliarias"."idInmobiliaria"
+Ref: "catAsesoresInm"."uidr" > "catUsers"."uid"
+Ref: "catEmpresas"."regimen" > "catRegimenFiscal"."clave"
+Ref: "catEmpresas"."usoCFDI" > "catUsoCFDI"."clave"
+Ref: "catInmobiliarias"."uidRC" > "catUsers"."uid"
+Ref: "catInmobiliarias"."uidr" > "catUsers"."uid" [delete: restrict]
+Ref: "inversionista"."idUser" > "catUsers"."uid"
+Ref: "inversionista_docs"."idInversionista" > "inversionista"."idInversionista"

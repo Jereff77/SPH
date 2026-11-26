@@ -1,0 +1,8 @@
+[
+{"enum_name":"Area","labels":"Modulo,Opcion"},
+{"enum_name":"Modulos","labels":"Arrendatarios,Comisiones,Configuraciones,CRM,Cuentas por Pagar,Fideicomiso,Inversionistas,Parques,Correo"},
+{"enum_name":"arrePdpVigente","labels":"Si,3 Meses,2 Meses,1 Mes,No"},
+{"enum_name":"mesGratis","labels":"No,Si,Medio"},
+{"enum_name":"statusTicket","labels":"Abierto,En Proceso,Cerrado"},
+{"enum_name":"tipoConceptos","labels":"Tipo,Concepto,subConcepto"}
+]

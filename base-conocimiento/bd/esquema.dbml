@@ -1,0 +1,3876 @@
+// ============================================================
+// ERP SPH Bienes Raíces (Supabase de producción, esquema public)
+// GENERADO por scripts/gen-dbml.mjs — NO EDITAR A MANO.
+// Fuente: catálogo real de Postgres (bd/catalogo/). Notas = COMMENT ON de la BD.
+// ============================================================
+
+Project erp_sph {
+  database_type: 'PostgreSQL'
+  Note: 'Esquema public del Supabase del ERP SPH. RLS habilitado en todas las tablas base (hay tablas solo-backend sin políticas). Generado automáticamente por scripts/gen-dbml.mjs desde el catálogo real (base-conocimiento/bd/catalogo/) — NO editar a mano; regenerar tras cada migración.'
+}
+
+Enum "Area" {
+  "Modulo"
+  "Opcion"
+}
+
+Enum "Modulos" {
+  "Arrendatarios"
+  "Comisiones"
+  "Configuraciones"
+  "CRM"
+  "Cuentas por Pagar"
+  "Fideicomiso"
+  "Inversionistas"
+  "Parques"
+  "Correo"
+}
+
+Enum "arrePdpVigente" {
+  "Si"
+  "3 Meses"
+  "2 Meses"
+  "1 Mes"
+  "No"
+}
+
+Enum "mesGratis" {
+  "No"
+  "Si"
+  "Medio"
+}
+
+Enum "statusTicket" {
+  "Abierto"
+  "En Proceso"
+  "Cerrado"
+}
+
+Enum "tipoConceptos" {
+  "Tipo"
+  "Concepto"
+  "subConcepto"
+}
+
+Table "PresCategorias" [note: 'RLS: habilitado.'] {
+  "idCategoria" text [pk]
+  "fc" timestamptz [not null, default: `now()`]
+  "status" boolean [default: true]
+  "uidr" uuid [note: 'usuario que creo el registro']
+  "cuenta" text
+  "seccion" text
+  "descripcion" text
+  "uidResponsable" uuid [not null]
+  "Presupuesto" "double precision" [not null, default: '0']
+  "UAP" uuid [note: 'Usuario actualizo presupuesto']
+  "FAP" timestamptz [note: 'Fecha de  actualizacion de Presupuesto']
+  "presupuestable" boolean [not null, default: true]
+}
+
+Table "PresDetalle" [note: 'RLS: habilitado.'] {
+  "id" bigint [pk]
+  "fc" timestamptz [not null, default: `now()`]
+  "uidc" uuid [not null, note: 'usuario que crea el registro']
+  "idCategoria" text [not null]
+  "anio" smallint [not null]
+  "mes" smallint [not null]
+  "monto" "double precision" [not null, default: '0']
+  "fua" timestamptz [note: 'fecha ultima modificacion']
+  "uidm" uuid [not null, note: 'usuario que modifico el registro']
+  "idPresupuesto" uuid [not null]
+  "claveUnica" text [not null, unique]
+
+  indexes {
+    ("idCategoria", "anio", "mes") [unique]
+  }
+}
+
+Table "Presupuestos" [note: 'Creacion de Presupuestos RLS: habilitado.'] {
+  "uidr" uuid [not null, default: `auth.uid()`]
+  "fc" timestamptz [not null, default: `now()`]
+  "status" boolean [not null, default: true]
+  "titulo" text [not null]
+  "anio" integer [not null]
+  "idPresupuesto" uuid [pk, default: `gen_random_uuid()`]
+}
+
+Table "SPHConfiguraciones" [note: 'Configuraciones internas de la plataforma RLS: habilitado.'] {
+  "idConfig" uuid [pk, default: `gen_random_uuid()`]
+  "created_at" timestamp [not null, default: `now()`]
+  "parametro" text
+  "valor" text
+  "tipo" smallint [not null, default: '0']
+  "status" boolean [not null, default: true]
+  "detalle" text
+}
+
+Table "actividad" [note: 'RLS: habilitado.'] {
+  "id" bigint [pk]
+  "fc" timestamp [not null, default: `now()`]
+  "uid" text
+  "correo" text
+  "entorno" smallint
+  "logeado" boolean
+  "resolucion" text
+  "pantalla" text
+  "widget" text
+  "nomwidget" text
+  "comentario" text
+  "p" text
+  "version" text
+}
+
+Table "activity_history" [note: 'RLS: habilitado.'] {
+  "id" uuid [pk, default: `gen_random_uuid()`]
+  "created_at" timestamptz [not null, default: `now()`]
+  "lead_id" uuid [not null]
+  "name" text
+  "activity_date" timestamp
+  "message" text
+  "heat_level" smallint
+  "uidr" uuid
+  "type" text
+  "fechaAgenda" timestamptz
+  "docs" jsonb
+}
+
+Table "agenda" [note: 'RLS: habilitado.'] {
+  "created_at" timestamptz [not null, default: `now()`]
+  "user_ref" uuid
+  "name" text
+  "description" text
+  "lead_name" text
+  "date" timestamp
+  "duration" smallint
+  "ref" text
+  "id" uuid [default: `gen_random_uuid()`]
+}
+
+Table "arreConceptos" [note: 'RLS: habilitado.'] {
+  "fc" timestamp [not null, default: `now()`]
+  "uid" text
+  "idArreConcepto" text [pk]
+  "status" boolean [default: true]
+  "idArrendador" text
+  "idArrePdp" text [not null]
+  "concepto" text
+  "mInicio" integer
+  "periodo" integer
+  "monto" "double precision"
+}
+
+Table "arrePdp" [note: 'Plan de pagos del arrendamiento de la nave RLS: habilitado.'] {
+  "idArrePdp" text [pk]
+  "uid" uuid
+  "fc" timestamptz [not null, default: `now()`]
+  "status" boolean [default: true]
+  "idArrendador" text [not null]
+  "idNavArrend" text [not null]
+  "fecInicio" date
+  "plazo" smallint
+  "deposito" "double precision"
+  "precioM2" real
+  "construccionM2" real
+  "rtaBase" "double precision"
+  "INPC" "double precision" [not null, default: '0']
+  "INPCPlus" "double precision" [not null, default: '0']
+  "pm2Admin" "double precision" [not null, default: '0']
+  "pm2Mtto" "double precision" [not null, default: '0']
+  "pm2Vig" "double precision" [not null, default: '0']
+  "vigente" boolean [default: true]
+  "Moneda" text [not null, default: 'MXN']
+  "mesGracia" jsonb [not null, default: `'{"renta": 0.0, "vigilancia": 0.0, "mantenimiento"`, note: 'meses de gracia']
+  "arrePdpVigente" "arrePdpVigente" [not null, default: 'Si']
+  "fecFin" date
+  "canceladoAnticipado" boolean [not null, default: false, note: 'v2: contrato terminado por cancelación anticipada.']
+  "fecCancelacion" date [note: 'v2: fin efectivo del contrato cancelado (fecha de la partida de corte).']
+  "canceladoPor" uuid [note: 'v2: uid del usuario que canceló.']
+  "motivoCancelacion" text [note: 'v2: motivo de la cancelación (texto libre).']
+  "contratoFirmado" boolean [not null, default: false, note: 'Si ya se cuenta con el contrato firmado de ESTA versión del plan (nuevo o renovación). Se marca desde Arrendatarios > Planes de Renta.']
+  "idContratoDoc" text [note: 'Documento (inversionista_docs) que respalda el contrato firmado de esta versión del plan. NULL si contratoFirmado=false.']
+}
+
+Table "arrePdpDetalle" [note: 'RLS: habilitado.'] {
+  "idArrePdpDet" text [pk]
+  "fc" timestamptz [not null, default: `now()`]
+  "status" boolean [not null, default: true]
+  "uidc" uuid [not null, note: 'usuario creo registro']
+  "idArrePdp" text [not null]
+  "tipoOperacion" bigint [not null]
+  "numPartida" integer
+  "concepto" text
+  "fecha" timestamp
+  "pm2" numeric(15,8) [not null, default: 0]
+  "constM2" numeric(15,8) [not null, default: 0]
+  "comprobantePago" text [default: '']
+  "INPC" numeric(15,8) [not null, default: '0']
+  "ptsINPC" numeric(15,8) [not null, default: '0']
+  "anio" smallint [not null, default: '0']
+  "montoDividido" boolean [not null, default: false, note: 'True cuendo el monto se dividio entre los meses del periodo']
+  "UltimoPago" boolean [not null, default: false]
+  "ciclo" integer [note: 'el ciclo se marca con el año del inicio del periodo']
+  "inc_x_inpc" "double precision" [not null, default: '0']
+  "cantidadAplicada" "double precision" [default: '0', note: 'pago recibido por el arrendador']
+  "uidPago" uuid [note: 'usuario registro el pago']
+  "fecPago" date [note: 'fecha en que se realizo el pago']
+  "cantidad2" real [default: 0]
+  "inpcTotal" numeric(15,8) [default: `("INPC" + "ptsINPC")`]
+  "cantidad" numeric [default: `(pm2 * "constM2")`]
+  "moneda" text [not null, default: 'MXN']
+  "tieneMesGratis" "mesGratis" [default: 'No', note: 'Indica si en el pago lo tiene gratis o medio mes gratis']
+  "idRtaA" text
+  "comSPH" real [default: '0']
+  "iva" numeric [not null, default: 0, note: 'Monto de IVA de la partida (v2) = round(cantidad*tasa,2); tasa de catParametros(idCorto=\'iva\'); 0 para Deposito Garantia. La mantiene el trigger v2_arrepdpdetalle_calc_iva.']
+  "aplicaInpc" boolean [not null, default: true, note: 'true = el concepto se incrementa con INPC+pts en el aniversario (conceptos del plan). false = cargo extraordinario agregado desde Gestión de Pagos (agua, moratorios, penalización puntual), exento del incremento automático.']
+
+  indexes {
+    "idArrePdp" [name: '"arrePdpDetalle_idArrePdp_idx"']
+  }
+}
+
+Table "arrePdp_duplicate" [note: 'This is a duplicate of arrePdp RLS: habilitado.'] {
+  "idArrePdp" text [pk]
+  "uid" uuid
+  "fc" timestamptz [not null, default: `now()`]
+  "status" boolean [default: true]
+  "idArrendador" text [not null]
+  "idNavArrend" text [not null]
+  "fecInicio" date
+  "plazo" smallint
+  "deposito" "double precision"
+  "precioM2" real
+  "construccionM2" real
+  "rtaBase" "double precision"
+  "INPC" "double precision" [not null, default: '0']
+  "INPCPlus" "double precision" [not null, default: '0']
+  "pm2Admin" "double precision" [not null, default: '0']
+  "pm2Mtto" "double precision" [not null, default: '0']
+  "pm2Vig" "double precision" [not null, default: '0']
+  "fecFin" date
+  "vigente" boolean [default: true]
+  "Moneda" text [not null, default: 'MXN']
+  "mesGracia" jsonb [not null, default: `'{"renta": 0.0, "vigilancia": 0.0, "mantenimiento"`, note: 'meses de gracia']
+  "arrePdpVigente" "arrePdpVigente" [not null, default: 'Si']
+}
+
+Table "arre_ContratosDosMeses" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "idArrePdp" text
+  "fecInicio" date
+  "plazo" smallint
+  "fecha" timestamp
+  "concepto" text
+  "numPartida" integer
+  "nomDescriptivo" text
+}
+
+Table "arre_incrementos" [note: 'Bitácora de incrementos de renta por INPC (Arrendatarios). Una fila por plan+año incrementado; detalle = snapshot por concepto para reversión exacta. Fuente de verdad de "¿ya se aplicó?" (el INPC de la corrida puede traer arrastres). RLS: habilitado.'] {
+  "id" uuid [pk, default: `gen_random_uuid()`]
+  "idArrePdp" text [not null]
+  "anioAplicado" smallint [not null]
+  "idInpc" text [not null]
+  "inpcAplicado" numeric [not null]
+  "ptsAplicados" numeric [not null, default: 0]
+  "desfaseMeses" smallint
+  "detalle" jsonb [not null]
+  "origen" text [not null]
+  "estado" text [not null, default: 'aplicado']
+  "correoNotificado" text[]
+  "fecNotificacion" timestamptz
+  "revertidoPor" text
+  "fecReversion" timestamptz
+  "motivoReversion" text
+  "uidr" text [not null]
+  "fc" timestamptz [not null, default: `now()`]
+
+  indexes {
+    "idInpc" [name: 'arre_incrementos_idinpc']
+    ("idArrePdp", "anioAplicado") [name: 'arre_incrementos_unico_aplicado', unique]
+  }
+}
+
+Table "arre_ordenante" [note: 'Mapeo aprendido ordenante↔arrendatario: qué ordenantes (nombre normalizado) han pagado a cada arrendatario; sugiere el depósito al aplicar pagos. RLS: habilitado.'] {
+  "id" uuid [pk, default: `gen_random_uuid()`]
+  "idArrendador" text [not null]
+  "ordenante" text [not null]
+  "veces" integer [not null, default: 1]
+  "ultimoImporte" "double precision"
+  "primeraVez" timestamptz [not null, default: `now()`]
+  "ultimaVez" timestamptz [not null, default: `now()`]
+
+  indexes {
+    ("idArrendador", "ordenante") [unique]
+    "idArrendador" [name: 'arre_ordenante_arrendador_idx']
+  }
+}
+
+Table "arre_pagos" [note: 'Pagos de arrendamiento: una fila por partida (arrePdpDetalle) pagada con un depósito (movbancarios). Fuente de verdad de las aplicaciones + historial (estado aplicado/desaplicado). Patrón análogo a la tabla pagos de Ventas. Sin FKs estrictas a tablas v1 para no acoplar; el backend valida la integridad. RLS: habilitado.'] {
+  "id" uuid [pk, default: `gen_random_uuid()`]
+  "idArrePdpDet" text [not null]
+  "idArrePdp" text
+  "idArrendador" text
+  "idmov" text [not null]
+  "uidPago" uuid [not null]
+  "monto" "double precision" [not null]
+  "fecPago" date [not null]
+  "comprobante" text
+  "uid" text
+  "estado" text [not null, default: 'aplicado']
+  "aplicadoEn" timestamptz [not null, default: `now()`]
+  "desaplicadoPor" text
+  "desaplicadoEn" timestamptz
+  "motivoDesaplicacion" text
+  "fc" timestamptz [not null, default: `now()`]
+
+  indexes {
+    "idArrendador" [name: 'arre_pagos_arrendador_idx']
+    "idmov" [name: 'arre_pagos_mov_idx']
+    "idArrePdpDet" [name: 'arre_pagos_partida_activa_idx', unique]
+    "uidPago" [name: 'arre_pagos_uidpago_idx']
+  }
+}
+
+Table "arre_traspasos_deposito" [note: 'Traspaso en papel de depósito de garantía entre planes del mismo arrendatario (una fila por par origen→destino). Nunca se borra: la reversa cambia estado. Solo backend (service_role). RLS: habilitado.'] {
+  "id" uuid [pk, default: `gen_random_uuid()`]
+  "seq" bigint [not null]
+  "idArrePdpOrigen" text [not null]
+  "idArrePdpDestino" text [not null]
+  "idDetOrigen" text [not null]
+  "idDetDestino" text [not null]
+  "idArrendador" text [not null]
+  "moneda" text [not null]
+  "monto" numeric(15,8) [not null]
+  "pm2Antes" numeric(15,8) [not null, note: 'pm2 de la partida destino antes de este traspaso. Solo auditoría.']
+  "marcoPagada" boolean [not null, default: false, note: 'true si esta fila dejó el destino en 0 y puso fecPago (sin arre_pagos).']
+  "fecTraspaso" date [not null]
+  "nota" text [not null]
+  "confirmadoRecibido" boolean [not null]
+  "estado" text [not null, default: 'aplicado']
+  "claveIdempotencia" uuid [not null]
+  "uid" uuid [not null]
+  "fc" timestamptz [not null, default: `now()`]
+  "revertidoPor" uuid
+  "fecReversion" timestamptz
+  "motivoReversion" text
+
+  indexes {
+    ("claveIdempotencia", "idArrePdpOrigen") [name: 'arre_traspasos_clave_origen_uk', unique]
+    ("idArrePdpDestino", "estado") [name: 'arre_traspasos_destino_idx']
+    "idDetOrigen" [name: 'arre_traspasos_detorigen_idx']
+    ("idArrePdpOrigen", "estado") [name: 'arre_traspasos_origen_idx']
+  }
+}
+
+Table "arrenPropiedades" [note: 'Propiedades arrendadas RLS: habilitado.'] {
+  "idNavArrend" text [pk]
+  "fc" timestamptz [not null, default: `now()`]
+  "status" boolean [not null, default: true]
+  "uid" text [not null]
+  "idArrendador" text [not null]
+  "idParque" text [not null]
+  "idNave" text [not null]
+  "tienePdp" boolean [not null, default: false]
+  "pdpActivo" boolean [not null, default: false]
+  "idArrePdp" text
+  "pdpVigente" boolean [default: true]
+  "motivoBaja" text [note: 'Motivo de negocio de la liberacion de la nave (status=false). Lo escribe liberarNave y lo audita trg_auditoria; el actor/fecha viven en la tabla auditoria.']
+
+  indexes {
+    "status" [name: '"arrenPropiedades_status_idx"']
+  }
+}
+
+Table "auditoria" [note: 'Bitácora de auditoría v2 (trazabilidad antes/después). Se llena por triggers (fn_auditoria). No confundir con `actividad` (bitácora de v1). RLS: habilitado.'] {
+  "id" bigint [pk]
+  "fc" timestamptz [not null, default: `now()`]
+  "uid" text
+  "origen" smallint [not null, default: 3]
+  "entidad" text [not null]
+  "id_entidad" text
+  "accion" text [not null]
+  "cambios" jsonb
+  "registro_anterior" jsonb
+  "registro_nuevo" jsonb
+  "comentario" text
+
+  indexes {
+    ("entidad", "id_entidad") [name: 'idx_auditoria_entidad']
+    "fc" [name: 'idx_auditoria_fc']
+    "uid" [name: 'idx_auditoria_uid']
+  }
+}
+
+Table "autorizaciones" [note: 'Lista de las autorizaciones al crear rentas RLS: habilitado.'] {
+  "idAutorizaciones" bigint [pk]
+  "fc" timestamp [not null, default: `now()`]
+  "status" boolean [default: true]
+  "nivelAutorizacion" smallint
+  "pantalla" text
+  "idReferencia" text
+  "uidSolicito" text
+  "justificacion" text
+  "uidAutorizo" text
+  "autorizacion" text
+  "statusAutorizacion" smallint [default: '0', note: '0.- Pendiente | 1.- Autorizado | 2.- No Autorizado | 3.- Pospuesto']
+  "fAutorizacion" timestamp
+}
+
+Table "catAsesoresInm" [note: 'RLS: habilitado.'] {
+  "id" uuid [pk, default: `gen_random_uuid()`]
+  "fc" timestamp [not null, default: `now()`]
+  "status" boolean [not null, default: true]
+  "uidr" uuid
+  "idInmobiliaria" uuid
+  "nombre" text [not null]
+  "telefono" text [not null, unique]
+  "a" text [not null, unique, note: 'Iniciales del asesor']
+  "correo" text
+}
+
+Table "catBancos" [note: 'RLS: habilitado.'] {
+  "id" integer [pk, increment]
+  "nombre" varchar(255) [not null]
+  "codigo" varchar(3) [not null]
+  "tipo" varchar(50)
+  "created_at" timestamptz [default: `timezone('utc'::text, now())`]
+}
+
+Table "catCategorias_duplicate" [note: 'This is a duplicate of catCategorias RLS: habilitado.'] {
+  "idCategoria" bigint [pk]
+  "nombre" text [not null]
+  "clasificacion" text
+  "fc" timestamp [not null, default: `now()`]
+  "status" boolean [not null, default: true]
+}
+
+Table "catClavesProdServ" [note: 'RLS: habilitado.'] {
+  "idClave" uuid [pk, default: `gen_random_uuid()`]
+  "claveProdServ" text [not null, unique]
+  "descripcion" text
+  "retieneIVA" boolean [not null, default: false]
+  "retieneISR" boolean [not null, default: false]
+  "status" boolean [not null, default: true]
+  "fc" timestamp [not null, default: `now()`]
+  "uidr" uuid
+}
+
+Table "catEmpresas" [note: 'catalogo de empresas RLS: habilitado.'] {
+  "idEmpresa" text [pk]
+  "fc" timestamp [not null, default: `now()`]
+  "uidc" text
+  "status" boolean [not null, default: true]
+  "personalidad" smallint [not null, default: '0']
+  "razonSocial" text [not null]
+  "rfc" text [not null, unique]
+  "correo" text
+  "web" text
+  "giro" text
+  "regimen" bigint [not null]
+  "usoCFDI" text [not null]
+  "idInversionista" text
+}
+
+Table "catEstadosRG" [note: 'RLS: habilitado.'] {
+  "id" integer [pk]
+  "descripcion" text [not null]
+}
+
+Table "catFacturas" [note: 'RLS: habilitado.'] {
+  "idFactura" text [pk]
+  "status" boolean [not null, default: true]
+  "fc" timestamp [not null, default: `now()`]
+  "folioCFDI" text
+  "fecCFDI" timestamp
+  "totalCFDI" "double precision"
+  "subtotalCFDI" "double precision"
+  "moneda" text
+  "rfcEmisor" text
+  "nombreEmisor" text
+  "regimenFiscal" integer
+  "descripcion" text
+  "idInversionista" text
+  "nomDescriptivo" text
+  "idRGdet" text
+  "uidr" text [note: 'Usuario que registro']
+  "fum" timestamp
+  "aplicada" boolean [not null, default: false]
+  "anio" integer [default: 2024]
+  "idRAdet" text
+  "uuidCFDI" text [not null, default: '', note: 'id factura']
+  "selloSAT" text
+  "noCertificadoSAT" text
+  "mesFactura" smallint [not null]
+  "anioCFDI" smallint [not null]
+  "concepto" text [not null, default: '']
+  "manual" boolean [not null, default: false, note: 'True = La factura fue cargada por un usuario | False = La factura fue cargada por el bot']
+}
+
+Table "catFacturasDocs" [note: 'RLS: habilitado.'] {
+  "idFacturasDocs" text [pk]
+  "fc" timestamp [not null, default: `now()`]
+  "status" boolean [not null, default: true]
+  "urlPDF" text
+  "urlXML" text
+  "aplicado" boolean [not null, default: false]
+}
+
+Table "catFacturas_05112025" [note: 'This is a duplicate of catFacturas RLS: habilitado.'] {
+  "idFactura" text [pk]
+  "status" boolean [not null, default: true]
+  "fc" timestamp [not null, default: `now()`]
+  "folioCFDI" text
+  "fecCFDI" timestamp
+  "totalCFDI" "double precision"
+  "subtotalCFDI" "double precision"
+  "moneda" text
+  "rfcEmisor" text
+  "nombreEmisor" text
+  "regimenFiscal" integer
+  "descripcion" text
+  "idInversionista" text
+  "nomDescriptivo" text
+  "idRGdet" text
+  "uidr" text [note: 'Usuario que registro']
+  "fum" timestamp
+  "aplicada" boolean [not null, default: false]
+  "anio" integer [default: 2024]
+  "idRAdet" text
+  "uuidCFDI" text [not null, default: '', note: 'id factura']
+  "selloSAT" text
+  "noCertificadoSAT" text
+  "mesFactura" smallint [not null]
+  "anioCFDI" smallint [not null]
+  "concepto" text [not null, default: '']
+  "manual" boolean [not null, default: false, note: 'True = La factura fue cargada por un usuario | False = La factura fue cargada por el bot']
+}
+
+Table "catFacturas_NoCargadas" [note: 'This is a duplicate of catFacturas RLS: habilitado.'] {
+  "idFactura" bigint [pk]
+  "status" boolean [not null, default: true]
+  "fc" timestamp [not null, default: `now()`]
+  "folioCFDI" text
+  "fecCFDI" timestamp
+  "totalCFDI" "double precision"
+  "subtotalCFDI" "double precision"
+  "moneda" text
+  "rfcEmisor" text
+  "nombreEmisor" text
+  "regimenFiscal" integer
+  "descripcion" text
+  "idInversionista" text
+  "nomDescriptivo" text
+  "idRGdet" text
+  "uidr" text [note: 'Usuario que registro']
+  "fum" timestamp
+  "aplicada" boolean [not null, default: false]
+  "anio" integer [default: 2024]
+  "idRAdet" text
+  "uuidCFDI" text [not null, default: '', note: 'id factura']
+  "selloSAT" text
+  "noCertificadoSAT" text
+  "mesFactura" smallint [not null]
+  "anioCFDI" smallint [not null]
+  "error" text
+}
+
+Table "catGirosComerciales" [note: 'RLS: habilitado.'] {
+  "id" bigint [pk]
+  "descripcion" text
+}
+
+Table "catInmobiliarias" [note: 'RLS: habilitado.'] {
+  "idInmobiliaria" uuid [pk, default: `gen_random_uuid()`]
+  "fc" timestamp [not null, default: `now()`]
+  "status" boolean [not null, default: true]
+  "uidr" uuid
+  "nombre" text
+  "uidRC" uuid
+  "descripcion" text
+  "paginaWeb" text
+  "telefono" text
+  "correo" text
+  "nombreRepresentante" text
+  "telRepresentante" text
+  "correoRepresentante" text
+  "puestoRepresentante" text
+}
+
+Table "catParametros" [note: 'Parametros para SPH RLS: habilitado.'] {
+  "id" bigint [pk]
+  "fc" timestamp [not null, default: `now()`]
+  "status" boolean [not null, default: true]
+  "uidr" text
+  "concepto" text
+  "valor" "double precision"
+  "fechaIni" date [not null]
+  "fechaFin" date
+  "idCorto" text [not null, note: 'Descripcion del concepto corto']
+}
+
+Table "catProveedores" [note: 'RLS: habilitado.'] {
+  "idProveedor" text [pk]
+  "fc" timestamp [not null, default: `now()`]
+  "status" boolean [not null, default: true]
+  "nombre" text
+  "apellidos" text
+  "rfc" text [not null, unique]
+  "razonSocial" text [not null]
+  "email" text
+  "telefono" text
+  "noCuenta" text
+  "tipoIdentificacion" smallint [note: '1 = INE | 2 = Pasaporte']
+  "numIdentificacion" text [default: '']
+  "nombreBanco" text [not null]
+  "tipoCuenta" text [not null]
+  "personalidad" text
+  "claveRegimen" bigint
+}
+
+Table "catProveedores_docs" [note: 'RLS: habilitado.'] {
+  "idUser" text
+  "fc" timestamp [default: `now()`]
+  "status" boolean [default: true]
+  "idDocumento" text [pk]
+  "idProveedor" text
+  "titulo" text
+  "descripcion" text
+  "urldoc" text
+}
+
+Table "catRegimenFiscal" [note: 'RLS: habilitado.'] {
+  "clave" bigint [pk]
+  "personalidad" text
+  "descripcion" text
+}
+
+Table "catReportes" [note: 'RLS: habilitado.'] {
+  "id" bigint [pk]
+  "fc" timestamptz [not null, default: `now()`]
+  "status" boolean [default: true]
+  "titulo" text [not null, unique]
+  "parametros" json [not null]
+}
+
+Table "catTipoMovimientos" [note: 'RLS: habilitado.'] {
+  "id" bigint [pk]
+  "descripcion" text
+}
+
+Table "catTipoOperacion" [note: 'RLS: habilitado.'] {
+  "id" bigint [pk]
+  "concepto" text
+}
+
+Table "catUsers" [note: 'RLS: habilitado.'] {
+  "uid" uuid [pk, default: `gen_random_uuid()`]
+  "fc" timestamp [not null, default: `now()`]
+  "status" boolean [not null, default: false]
+  "nombre" text
+  "apellidos" text
+  "email" text
+  "telefono" text
+  "idPerfil" smallint [not null]
+  "isSupport" boolean [not null, default: false]
+  "img" text
+  "uidSupervisor" text [default: '']
+  "nomCompleto" text [note: 'nombre  completo']
+  "prueba" text
+  "rol" text
+  "fechaBanneo" timestamp [note: 'Fecha y hora en que se aplicó el banneo al usuario. NULL si el usuario no está baneado.']
+  "infoBanneo" jsonb [note: 'Información completa del historial de banneos en formato JSON. Incluye todos los movimientos, fechas, admins, motivos, etc. NULL significa que nunca ha sido baneado.']
+}
+
+Table "catUsoCFDI" [note: 'RLS: habilitado.'] {
+  "clave" text [pk]
+  "fisica" boolean
+  "moral" boolean
+  "descripcion" text
+}
+
+Table "clasificaciones" [note: 'RLS: habilitado.'] {
+  "idClasificacion" bigint [pk]
+  "nombre" text [not null]
+  "descripcion" text
+  "fc" timestamp [not null, default: `now()`]
+  "status" boolean [not null, default: true]
+}
+
+Table "comentarios" [note: 'Comentarios de los planes de pagos de ventas, RG y RA RLS: habilitado.'] {
+  "idComents" bigint [pk]
+  "fc" timestamptz [not null, default: `now()`]
+  "status" boolean [default: true]
+  "idPago" text
+  "idPdpDet" text [note: 'id usado para identificar dependeiendo del origen del comentario']
+  "comentario" text
+  "uid" text
+  "origen" text [not null, default: 'Ventas', note: 'origen del comentario (ventas, RG, RA)']
+}
+
+Table "comprobantesPago" [note: 'RLS: habilitado.'] {
+  "idCxp" text [not null]
+  "idComprobante" text [pk]
+  "fecha_subida" timestamp [not null, default: `now()`]
+  "urldoc" text [not null]
+  "nombredoc" text
+  "descripcion" text
+  "tipo" integer [note: '1 = PDF | 2 = XML']
+}
+
+Table "conciliacion" [note: 'RLS: habilitado.'] {
+  "razonsocial" text
+  "idpropiedad" text
+  "pdpactivo" boolean
+  "nomdecriptivo" text
+  "cantpagos" integer
+  "montoterreno" numeric
+  "montoobra" numeric
+  "monto" numeric
+  "montopagos" numeric
+  "balance" numeric
+}
+
+Table "correo_adjuntos" [note: 'RLS: habilitado.'] {
+  "id" uuid [pk, default: `gen_random_uuid()`]
+  "idMensaje" uuid [not null]
+  "filename" text
+  "url" text
+  "contentType" text
+  "tamano" bigint
+  "fc" timestamp [not null, default: `now()`]
+}
+
+Table "correo_cuentas" [note: 'RLS: habilitado.'] {
+  "id" uuid [pk, default: `gen_random_uuid()`]
+  "nombre" text
+  "email" text [not null]
+  "imapHost" text [not null]
+  "imapPort" integer [not null, default: 993]
+  "smtpHost" text [not null]
+  "smtpPort" integer [not null, default: 465]
+  "usuario" text [not null]
+  "passwordCifrada" text [not null]
+  "activo" boolean [not null, default: true]
+  "ultimoUidSync" jsonb [not null, default: `'{}'`]
+  "fc" timestamp [not null, default: `now()`]
+  "uidr" uuid
+}
+
+Table "correo_mensajes" [note: 'RLS: habilitado.'] {
+  "id" uuid [pk, default: `gen_random_uuid()`]
+  "idCuenta" uuid [not null]
+  "messageId" text
+  "conversationId" text
+  "fromEmail" text
+  "toEmail" text
+  "cc" text
+  "subject" text
+  "bodyText" text
+  "bodyHtml" text
+  "fecha" timestamptz
+  "tipo" text [not null, default: 'received']
+  "folder" text
+  "leido" boolean [not null, default: false]
+  "tieneAdjuntos" boolean [not null, default: false]
+  "fc" timestamp [not null, default: `now()`]
+
+  indexes {
+    ("idCuenta", "messageId") [unique]
+    ("idCuenta", "conversationId") [name: 'correo_mensajes_conv_idx']
+    ("idCuenta", "fecha") [name: 'correo_mensajes_fecha_idx']
+  }
+}
+
+Table "crm_Agenda" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "fechaAgenda" timestamptz
+  "id" uuid
+  "uidr" uuid
+  "status" boolean
+  "fc" timestamp
+  "nombreLead" text
+  "telefono" text
+  "correo" text
+  "idInmobiliaria" uuid
+  "fechaContacto" timestamp
+  "fechaRegistro" timestamp
+  "mensaje" text
+  "uidRC" uuid
+  "idEtapa" bigint
+  "idOrigen" bigint
+  "idTipoCliente" bigint
+  "idTipoOperacion" bigint
+  "idTipoVenta" bigint
+  "Etapa" text
+  "Origen" text
+  "tipoCliente" text
+  "tipoOperacion" text
+  "tipoVenta" text
+  "nomRC" text
+  "valor" "double precision"
+  "Aprobado" boolean
+  "idAsesorInm" uuid
+}
+
+Table "crm_Encuestas" [note: 'RLS: habilitado.'] {
+  "id" bigint [pk]
+  "fc" timestamptz [not null, default: `now()`]
+  "uidc" uuid
+  "titulo" text
+  "status" boolean [not null, default: true]
+  "bkColor" text [not null, default: '#FFFFFF']
+  "txtColor" text [not null, default: '#000000']
+}
+
+Table "crm_Etapas" [note: 'etapas del cliente RLS: habilitado.'] {
+  "id" bigint [pk]
+  "fc" timestamptz [not null, default: `now()`]
+  "uidr" uuid [not null]
+  "titulo" text [not null]
+  "bkColor" text [not null, default: '#39d2c0']
+  "txtColor" text [not null, default: '#ffffff']
+  "orden" smallint [not null]
+  "status" boolean [not null, default: true]
+  "Posicion" text [not null, default: 'medio']
+}
+
+Table "crm_Origen" [note: 'RLS: habilitado.'] {
+  "id" bigint [pk]
+  "fc" timestamptz [not null, default: `now()`]
+  "uidc" uuid
+  "titulo" text
+  "status" boolean [not null, default: true]
+  "bkColor" text [not null, default: '#ffffff']
+  "txtColor" text [not null, default: '#000000']
+}
+
+Table "crm_Recepcion" [note: 'Medios de Recepcion RLS: habilitado.'] {
+  "id" bigint [pk]
+  "fc" timestamptz [not null, default: `now()`]
+  "uidc" uuid
+  "titulo" text
+  "status" boolean [not null, default: true]
+  "bkColor" text [not null, default: '#FFFFFF']
+  "txtColor" text [not null, default: '#000000']
+}
+
+Table "crm_campania" [note: 'Campaña o anuncio RLS: habilitado.'] {
+  "id" bigint [pk]
+  "fc" timestamptz [not null, default: `now()`]
+  "uidc" uuid [not null]
+  "titulo" text [not null]
+  "status" boolean [not null, default: true]
+  "bkColor" text [not null, default: '#ffffff']
+  "txtColor" text [not null, default: '#000000']
+}
+
+Table "crm_config" [note: 'RLS: habilitado.'] {
+  "id" text [pk]
+  "valor" text
+  "fc" timestamptz [not null, default: `now()`]
+  "fum" timestamptz
+}
+
+Table "crm_historial_etapas" [note: 'RLS: habilitado.'] {
+  "id" bigint [pk, increment]
+  "fc" timestamptz [not null, default: `now()`]
+  "idLead" uuid [not null]
+  "idEtapaAnt" bigint
+  "idEtapaNva" bigint [not null]
+  "uidr" uuid [not null]
+  "motivo" text
+}
+
+Table "crm_incidencias" [note: 'RLS: habilitado.'] {
+  "id" bigint [pk]
+  "fc" timestamptz [not null, default: `now()`]
+  "status" boolean [default: true]
+  "idMensaje" text
+  "fecha" text
+  "date" timestamp
+  "messageid" text
+  "from" text
+  "to" text
+  "subject" text
+  "cuerpoPlano" text
+  "textasHtml" text
+  "reference" text
+  "cadena" boolean [default: true]
+  "fum" timestamp
+}
+
+Table "crm_lead_naves" [note: 'RLS: habilitado.'] {
+  "id" uuid [pk, default: `gen_random_uuid()`]
+  "fc" timestamptz [not null, default: `now()`]
+  "fum" timestamptz
+  "idLead" uuid [not null]
+  "idNave" text [not null]
+  "uidr" uuid
+  "precio" "double precision" [not null, default: 0]
+  "condiciones" text
+  "resultado" text [not null, default: 'presentada']
+  "status" boolean [not null, default: true]
+}
+
+Table "crm_reporte_permisos" [note: 'Permisos de acceso a reportes restringidos RLS: habilitado.'] {
+  "id" uuid [pk, default: `gen_random_uuid()`]
+  "reporte_id" uuid [not null, note: 'Reporte (FK: crm_reports.id)']
+  "usuario_id" uuid [not null, note: 'Usuario con permiso (FK: catUsers.uid)']
+  "rol" text [default: 'visor', note: 'editor | visor']
+
+  indexes {
+    ("reporte_id", "usuario_id") [unique]
+    "usuario_id" [name: 'idx_crm_reporte_permisos_usuario']
+  }
+}
+
+Table "crm_reports" [note: 'Reportes/dashboards del sistema Report Studio RLS: habilitado.'] {
+  "id" uuid [pk, default: `gen_random_uuid()`, note: 'Identificador único del reporte']
+  "nombre" text [not null, note: 'Nombre del reporte']
+  "descripcion" text [note: 'Descripción opcional del reporte']
+  "creado_por" uuid [note: 'Usuario creador (FK: catUsers.uid)']
+  "visibilidad" text [default: 'privado', note: 'privado | publico | restringido']
+  "fecha_creacion" timestamptz [default: `now()`]
+  "fecha_actualizacion" timestamptz [default: `now()`]
+  "page_width" integer [default: 816, note: 'Ancho del lienzo en píxeles (default: 816 - Carta vertical)']
+  "page_height" integer [default: 1056, note: 'Alto del lienzo en píxeles (default: 1056 - Carta vertical)']
+  "zoom_mode" text [default: 'fit_width', note: 'Modo de zoom: fixed (porcentaje fijo), fit_width (ajustar al ancho), fit_height (ajustar a la altura)']
+  "zoom_value" integer [default: 100, note: 'Valor de zoom cuando zoom_mode=fixed (rango 40-150)']
+  "filtros_activos" jsonb [default: '[]']
+
+  indexes {
+    "creado_por" [name: 'idx_crm_reports_creado_por']
+    "visibilidad" [name: 'idx_crm_reports_visibilidad']
+    "zoom_mode" [name: 'idx_crm_reports_zoom_mode']
+  }
+}
+
+Table "crm_responsableComercial" [note: 'RLS: habilitado.'] {
+  "uid" uuid [pk]
+  "id" integer [not null, unique]
+}
+
+Table "crm_tipoActividad" [note: 'RLS: habilitado.'] {
+  "id" bigint [pk]
+  "fc" timestamptz [not null, default: `now()`]
+  "titulo" text [not null]
+  "icono" text
+  "status" boolean [not null, default: true]
+}
+
+Table "crm_tipoCliente" [note: 'RLS: habilitado.'] {
+  "id" bigint [pk]
+  "fc" timestamptz [not null, default: `now()`]
+  "uidc" uuid
+  "titulo" text
+  "status" boolean [not null, default: true]
+  "bkColor" text [not null, default: '#ffffff']
+  "txtColor" text [not null, default: '#000000']
+}
+
+Table "crm_tipoOperaciones" [note: 'RLS: habilitado.'] {
+  "id" bigint [pk]
+  "fc" timestamptz [not null, default: `now()`]
+  "uidc" uuid
+  "titulo" text
+  "status" boolean [not null, default: true]
+}
+
+Table "crm_tipoVenta" [note: 'RLS: habilitado.'] {
+  "id" bigint [pk]
+  "fc" timestamptz [not null, default: `now()`]
+  "uidc" uuid
+  "idTipoOperacion" bigint [not null]
+  "titulo" text
+  "status" boolean [not null, default: true]
+}
+
+Table "crm_widgets" [note: 'Widgets posicionados en el canvas de Report Studio RLS: habilitado.'] {
+  "id" uuid [pk, default: `gen_random_uuid()`, note: 'Identificador único del widget']
+  "reporte_id" uuid [note: 'Reporte al que pertenece (FK: crm_reports.id)']
+  "tipo" text [not null, note: 'Tipo de gráfico/filtro: bar, line, pie, kpi, table, filter_daterange, etc.']
+  "widget_category" text [default: 'chart', note: 'chart | filter']
+  "titulo" text [not null, note: 'Título visible del widget']
+  "mostrar_titulo" boolean [default: true]
+  "pos_x" integer [default: 16, note: 'Posición horizontal en px desde borde izquierdo de la hoja']
+  "pos_y" integer [default: 16, note: 'Posición vertical en px desde borde superior de la hoja']
+  "width" integer [default: 380, note: 'Ancho del widget en px']
+  "height" integer [default: 240, note: 'Alto del widget en px']
+  "z_index" integer [default: 1, note: 'Orden de apilamiento']
+  "config" jsonb [default: `'{}'`, note: 'Configuración del widget (fuente, campos, estilos)']
+  "filter_config" jsonb [default: `'{}'`, note: 'Configuración de filtros (campo vinculado, valor defecto, widgets vinculados)']
+  "fecha_creacion" timestamptz [default: `now()`]
+
+  indexes {
+    "widget_category" [name: 'idx_crm_widgets_categoria']
+    ("reporte_id", "pos_x", "pos_y") [name: 'idx_crm_widgets_posicion']
+  }
+}
+
+Table "cxp" [note: 'RLS: habilitado.'] {
+  "idCxp" text [pk]
+  "fc" timestamp [not null, default: `now()`]
+  "status" boolean [not null, default: true]
+  "uidr" uuid [not null]
+  "estado" text
+  "idProveedor" text [not null]
+  "tipoProveedor" integer [not null, note: '1 = Proveedor, 2 = Inversionista, 3 = Comisionista']
+  "nombreProveedor" text
+  "fecCFDI" date
+  "fecSolicitud" date
+  "folio" text [unique]
+  "idCategoria" text [not null]
+  "parque" text
+  "nave" text
+  "concepto" text
+  "subtotal" "double precision" [default: '0']
+  "total" "double precision" [not null]
+  "autorizo" uuid
+  "fecAutorizacion" timestamp
+  "pagador" uuid
+  "fecPago" timestamp
+  "montoAplicado" "double precision" [not null, default: '0']
+  "urlXLM" text
+  "urlCFDI" text
+  "numSem" integer [default: `EXTRACT(week FROM "fecSolicitud")`]
+  "numAnio" integer [default: `EXTRACT(year FROM fc)`]
+  "numMes" integer [default: `EXTRACT(month FROM fc)`]
+  "rangoSemana" text
+  "ultimoComentario" text [not null, default: '']
+  "nomCFDI" text [not null, default: '']
+  "idEstado" smallint [default: '1', note: '1. Guardado | 2. Enviado | 3. Rechazado | 4. Aprobado | 5. Reprogramado | 6. Pagado | 7. Pago T. Bancaria | 99. Aprobado sin pago aplicado']
+  "uidGerente" text [note: 'Gerente aprobador']
+  "idMovBancarios" text
+  "idCxpPPD" text
+  "lineaCaptura" text [unique]
+  "referencia" text
+  "fechaLimite" date
+  "pagoInmediato" boolean
+  "esUrgente" boolean [not null, default: false]
+  "completada" boolean [not null, default: true]
+  "tdc" boolean [not null, default: false, note: 'Pago con tarjeta de SPH']
+  "moneda" text [not null, default: 'MXN']
+  "tipoOperacion" smallint [not null, default: '1', note: '1. Solicitud de Pago | 2. Solicitud Urgente |3. Pago TdC | 4. Linea de Captura | 5. Devolución | 6. Factura sin XML']
+  "nomGerente" text [note: 'agrega el nombre del gerente a quien se asigno el pago']
+  "autorizadoFP" boolean [not null, default: false, note: 'Se solicito Autorizado fuera de Presupuesto']
+  "diferido" boolean [not null, default: false]
+  "idFolioDif" text
+  "urlComplementoXml" text
+  "urlComplementoPdf" text
+  "uuidComplemento" text
+  "fecComplemento" timestamptz
+  "complementoExento" boolean [not null, default: false]
+  "complementoExentoMotivo" text
+  "complementoExentoPor" uuid
+  "fecComplementoExento" timestamptz
+
+  indexes {
+    "idEstado" [name: '"cxp_idEstado_idx"']
+    "idMovBancarios" [name: '"cxp_idMovBancarios_unico"', unique]
+    "idCxpPPD" [name: 'cxp_idcxpppd_idx']
+    `((fc)::date)` [name: 'idx_cxp_fc_date']
+  }
+}
+
+Table "cxpComentarios" [note: 'RLS: habilitado.'] {
+  "fc" timestamp [not null, default: `now()`]
+  "status" boolean [not null, default: true]
+  "uidr" text
+  "idCxpComentarios" text [pk]
+  "tipo" integer [note: '1 = Justificacion, 2 = Comentario, 3 = Razon de rechazo']
+  "comentario" text
+  "idCxP" text [not null]
+}
+
+Table "cxp_fechas_habilitadas" [note: 'RLS: habilitado.'] {
+  "fecha" date [pk]
+  "created_by" uuid [not null, default: '00000000-0000-0000-0000-000000000000']
+  "created_at" timestamp [not null, default: `now()`]
+  "cfdi" boolean [not null, default: false]
+  "autorizar" boolean [not null, default: true]
+  "dia_semana" text
+  "mes_anio" text
+
+  indexes {
+    "mes_anio" [name: 'idx_cxp_fechas_habilitadas_mes_anio']
+    ("mes_anio", "fecha") [name: 'idx_cxp_fechas_habilitadas_mes_anio_fecha']
+  }
+}
+
+Table "cxp_ppd" [note: 'Facturas con pagos diferidos RLS: habilitado.'] {
+  "idCxpPPD" text [pk]
+  "fc" timestamp [not null, default: `now()`]
+  "status" boolean [not null, default: true]
+  "uidr" uuid [not null]
+  "idProveedor" text
+  "tipoProveedor" integer [note: '1 = Proveedor, 2 = Inversionista, 3 = Comisionista']
+  "nombreProveedor" text
+  "fecCFDI" date
+  "fecSolicitud" date
+  "folio" text [not null, unique]
+  "idCategoria" text [not null]
+  "concepto" text
+  "subtotal" "double precision"
+  "total" "double precision"
+  "autorizo" uuid
+  "fecAutorizacion" timestamp
+  "montoAplicado" "double precision" [not null, default: '0']
+  "urlXLM" text [not null]
+  "urlCFDI" text [not null]
+  "nomCFDI" text [not null, default: '']
+  "numPagos" smallint [not null, default: '1', note: 'meses en los que se divide el pago de la factura']
+  "fecInicio" date [not null, note: 'Fecha de inicio del primer pago']
+}
+
+Table "dev_pendientes" [note: 'Tablero de pendientes del proyecto: destino UNICO de todo trabajo pendiente (deuda tecnica, bug conocido, mejora, modulo nuevo, peticion de negocio, decision abierta). Objeto nuevo de v2; solo lo escribe el backend (service_role) y solo lo ve personal con catUsers.isSupport. Los archivos DEUDA.md quedan congelados como historico de solo lectura: el estado vigente es el de la fila. RLS: habilitado.'] {
+  "id" bigint [pk, increment, note: 'Folio corto del pendiente. Es el numero con el que se le nombra en una conversacion.']
+  "titulo" text [not null, note: 'El problema afirmado en lenguaje de negocio, no un identificador. Bien: "Cualquier usuario autenticado puede concederse permisos". Mal: "P0-3".']
+  "descripcion" text [note: 'El QUE y el POR QUE, con evidencia concreta (archivo:linea, tabla, cifras reales) y, si se difirio, POR QUE se difirio. La fila debe bastarse sola: si hay que abrir otro archivo para entenderla, esta mal escrita.']
+  "notas" text [note: 'El arreglo propuesto y las trampas al implementarlo. Es lo que ahorra rehacer el analisis la proxima vez.']
+  "origen" text [note: 'Traza al analisis largo (DEUDA.md P0-1, contexto.md seccion 9, Sesion YYYY-MM-DD, quien lo pidio). Sirve para LEER el detalle, nunca para saber el ESTADO.']
+  "tipo" text [not null, default: 'deuda_tecnica', note: 'modulo_nuevo (exige gate de diseno) | mejora | bug | deuda_tecnica | seguridad | datos.']
+  "urgencia" text [not null, default: 'p2', note: 'p0 critica (se atiende ya) | p1 alta | p2 media | p3 cuando se pueda. Si todo es p0, nada es p0.']
+  "estado" text [not null, default: 'propuesto', note: 'propuesto | aprobado | en_curso | bloqueado | terminado | descartado. "bloqueado" es la etiqueta mas util: separa "no lo hemos hecho" de "no lo podemos hacer todavia" (espera una decision, un tercero u otro pendiente).']
+  "modulo" text [note: 'Modulo de negocio al que pertenece. Texto libre a proposito (sin FK a catalogo).']
+  "version_resuelto" text [note: 'SemVer en el que se resolvio (cierra el circulo con v2_changelog).']
+  "resuelto_at" timestamptz [note: 'Se sella al pasar a terminado/descartado y se LIMPIA al reabrir (lo hace el backend, no a mano): si no, un reabierto seguiria contando como resuelto.']
+  "fc" timestamptz [not null, default: `now()`]
+  "fm" timestamptz [not null, default: `now()`]
+  "creadoPor" uuid
+
+  indexes {
+    ("estado", "urgencia", "id") [name: 'ix_dev_pendientes_listado']
+  }
+}
+
+Table "email_attachments" [note: 'RLS: habilitado.'] {
+  "id" integer [pk, increment]
+  "email_id" integer
+  "filename" text
+  "url" text
+  "content_type" text
+  "created_at" timestamptz [default: `now()`]
+
+  indexes {
+    "email_id" [name: 'idx_attachments_email_id']
+  }
+}
+
+Table "emails" [note: 'RLS: habilitado.'] {
+  "id" integer [pk, increment]
+  "uid" varchar(255) [unique]
+  "from_email" text
+  "subject" text
+  "body" text
+  "date" timestamptz
+  "created_at" timestamptz [default: `now()`]
+  "conversation_id" varchar(255)
+  "to_email" text
+  "email_type" varchar(10) [default: 'received']
+  "folder" varchar(50) [default: 'INBOX']
+  "agrupar" text
+  "statusTicket" "statusTicket" [not null, default: 'Abierto']
+  "noReporte" text
+
+  indexes {
+    "conversation_id" [name: 'idx_emails_conversation_id']
+    "date" [name: 'idx_emails_date']
+    "uid" [name: 'idx_emails_uid']
+  }
+}
+
+Table "facturasProveedor" [note: 'RLS: habilitado.'] {
+  "idFacturaProveedor" text [pk]
+  "fc" timestamp [not null, default: `now()`]
+  "status" boolean [not null, default: true]
+  "uidr" text
+  "estado" text
+  "idProveedor" text
+  "fecCFDI" date
+  "folio" text
+  "idCategoria" integer
+  "idClasificacion" integer
+  "concepto" text
+  "justiificacion" text
+}
+
+Table "fideCondiciones" [note: 'RLS: habilitado.'] {
+  "idfideCond" text [pk]
+  "fc" timestamptz [not null, default: `now()`]
+  "idPropiedad" text [not null, unique]
+  "noAdhesion" text [not null]
+  "Medio" text
+  "Apartado" "double precision"
+  "rendimiento" real
+  "PM" text
+  "comentarios" text [not null, default: '']
+  "uid" uuid
+  "idFide" text [not null, note: 'text']
+  "Prom9%" boolean [not null, default: false, note: 'Promocion del 9% el primer año']
+  "promoAnios" smallint [not null, default: 1, note: 'Duración en años de la promoción del 9% (solo aplica si "Prom9%"=true; sin promoción el CHECK exige 1). 1=primer año (default), 2=dos años. Inmutable una vez asignada la promoción: los 2 años solo se otorgan por ajuste manual autorizado, no desde la UI.']
+}
+
+Table "fideContaConceptos" [note: 'RLS: habilitado.'] {
+  "id" bigint [pk]
+  "fc" timestamptz [not null, default: `now()`]
+  "tipo" text
+  "concepto" text
+  "subconcepto" text [default: '']
+  "descripcion" text
+  "aplicaIVA" boolean [not null, default: false]
+  "orden" smallint [default: 0]
+  "orden_tipo" smallint [default: 99]
+  "orden_concepto" smallint [default: 99]
+}
+
+Table "fideContaHistorial" [note: 'RLS: habilitado.'] {
+  "id" bigint [pk, increment]
+  "fc" timestamptz [not null, default: `now()`]
+  "registro_id" bigint [not null]
+  "accion" text [not null]
+  "uid" uuid
+  "monto_antes" numeric(18,4)
+  "monto_nuevo" numeric(18,4)
+  "notas_antes" text
+  "notas_nuevo" text
+  "snapshot" jsonb
+}
+
+Table "fideContabilidad" [note: 'RLS: habilitado.'] {
+  "id" bigint [pk]
+  "fc" timestamptz [not null, default: `now()`]
+  "uid" uuid [default: `gen_random_uuid()`]
+  "status" boolean
+  "monto" "double precision" [not null, default: '0']
+  "mes" smallint [not null]
+  "anio" smallint [not null]
+  "tipo" text
+  "concepto" text
+  "subconcepto" text
+  "descripcion" text
+  "aplicaIVA" boolean [not null, default: false]
+  "notas" text
+
+  indexes {
+    ("anio", "mes", "tipo", "concepto", "subconcepto", "descripcion") [name: 'uq_fidecontabilidad_activo', unique]
+  }
+}
+
+Table "fideDispersiones" [note: 'RLS: habilitado.'] {
+  "id" integer [pk, increment]
+  "id_fideicomiso" text [not null]
+  "no_adhesion" text [not null]
+  "nombre_inversionista" text [not null]
+  "rfc_inversionista" text
+  "tipo_persona" text [not null]
+  "periodo_anio" integer [not null]
+  "periodo_mes" integer [not null]
+  "periodo_dia_inicio" integer [not null]
+  "periodo_dia_fin" integer [not null]
+  "tipo_periodo" text [not null]
+  "sub_periodo" text
+  "id_pago" text [not null]
+  "monto_pago" "double precision" [not null]
+  "fecha_pago" date [not null]
+  "fecha_inicio" date [not null]
+  "fecha_fin" date [not null]
+  "dias_periodo" integer [not null]
+  "noDispersion" text [not null]
+  "tasa_rendimiento" "double precision" [not null]
+  "rendimiento_bruto" "double precision" [not null]
+  "retencion_isr" "double precision" [not null]
+  "rendimiento_neto" "double precision" [not null]
+  "rendimiento_sph" "double precision" [not null]
+  "dispersion_neta" "double precision" [not null]
+  "fecha_calculo" timestamp [not null, default: `CURRENT_TIMESTAMP`]
+
+  indexes {
+    "fecha_calculo" [name: 'idx_fidedispersiones_fecha_calculo']
+    ("fecha_inicio", "fecha_fin") [name: 'idx_fidedispersiones_fechas']
+    "id_fideicomiso" [name: 'idx_fidedispersiones_id_fideicomiso']
+    "id_pago" [name: 'idx_fidedispersiones_id_pago']
+    "no_adhesion" [name: 'idx_fidedispersiones_no_adhesion']
+    ("periodo_anio", "periodo_mes") [name: 'idx_fidedispersiones_periodo']
+    ("id_fideicomiso", "no_adhesion", "id_pago", "fecha_inicio", "fecha_fin", "sub_periodo") [name: 'uq_fidedispersiones_registro', unique]
+    ("id_fideicomiso", "no_adhesion", "id_pago", "fecha_inicio", "fecha_fin") [name: 'uq_fidedispersiones_registro_sin_sub', unique]
+  }
+}
+
+Table "fideMesDispersion" [note: 'RLS: habilitado.'] {
+  "idfideMesDisp" text [pk]
+  "status" boolean [not null, default: true]
+  "uidr" uuid [not null, note: 'usuario que creo el registro']
+  "idFide" text [not null]
+  "mes" integer [not null]
+  "dia" integer [not null]
+}
+
+Table "fidePdpDispersion" [note: 'RLS: habilitado.'] {
+  "idFidePdpD" text [pk]
+  "status" boolean
+  "idFideCond" text [not null]
+  "monto" "double precision"
+  "numMov" integer
+  "fecfin" date [not null, note: 'Fecha de Dispersion']
+  "dias" integer [note: 'Dias de calculo para dispersion']
+  "rend" "double precision"
+  "fecini" date
+  "comsph" "double precision"
+  "nombreInversionista" text
+  "idPropiedad" text
+  "personalidad" text
+  "idPdp" text
+  "fc" timestamp [not null, default: `now()`]
+  "calculo_comsph" "double precision"
+  "calculo" "double precision"
+  "retencion_isr" "double precision"
+  "dispersion" "double precision"
+}
+
+Table "fideSaldosBanco" [note: 'RLS: habilitado.'] {
+  "id" bigint [pk, increment]
+  "fc" timestamptz [not null, default: `now()`]
+  "anio" smallint [not null]
+  "mes" smallint [not null]
+  "saldo" numeric(18,4) [not null]
+  "uidr" uuid
+
+  indexes {
+    ("anio", "mes") [unique]
+  }
+}
+
+Table "fide_periodos_dispersion" [note: 'RLS: habilitado.'] {
+  "id" integer [pk, increment]
+  "fec_inicio" date [not null]
+  "fec_fin" date [not null]
+  "no_dispersion" text [not null]
+}
+
+Table "fideicomiso" [note: 'RLS: habilitado.'] {
+  "idFide" text [pk]
+  "status" boolean [not null, default: true]
+  "uidr" uuid [not null]
+  "titulo" text
+  "Status" boolean [not null]
+  "fecinicio" date
+  "fecfin" date
+  "cantdispersiones" integer [not null, default: 4, note: 'Cantidad de dispersiones en el año']
+  "DxA" integer [not null, default: 365, note: 'Dias por Año']
+  "rendimiento" smallint [not null, default: '9', note: 'rendimiento maximo del fideicomiso']
+}
+
+Table "iaConversaciones" [note: 'RLS: habilitado.'] {
+  "uuid" uuid [pk, default: `gen_random_uuid()`]
+  "fc" timestamp [not null, default: `now()`]
+  "uid_usuario" uuid [not null]
+  "pregunta" text [not null]
+  "respuesta" text [not null]
+  "bloqueado" boolean [not null, default: false]
+  "tokens_entrada" integer
+  "tokens_salida" integer
+  "calificacion" smallint
+  "comentario" text
+  "session_id" uuid
+  "sql_generado" text
+  "razonamiento" text
+  "grafico_json" jsonb
+
+  indexes {
+    "fc" [name: '"iaConversaciones_fc_idx"']
+    "session_id" [name: '"iaConversaciones_session_id_idx"']
+    "uid_usuario" [name: '"iaConversaciones_uid_usuario_idx"']
+  }
+}
+
+Table "iaSesiones" [note: 'RLS: habilitado.'] {
+  "uuid" uuid [pk, default: `gen_random_uuid()`]
+  "fc" timestamp [not null, default: `now()`]
+  "uid_usuario" uuid [not null]
+  "titulo" text
+  "status" boolean [not null, default: true]
+
+  indexes {
+    "fc" [name: '"iaSesiones_fc_idx"']
+    "uid_usuario" [name: '"iaSesiones_uid_usuario_idx"']
+  }
+}
+
+Table "incidentes" [note: 'Soporte a Inquilinos (v2): un incidente por hilo de correo de la cuenta de inquilinos. Objeto nuevo v2; solo backend (service_role). RLS: habilitado.'] {
+  "id" uuid [pk, default: `gen_random_uuid()`]
+  "folio" text [not null, unique]
+  "idCuenta" uuid [not null]
+  "conversationId" text [not null]
+  "asunto" text
+  "idArrendador" text
+  "idNavArrend" text
+  "idNave" text
+  "idParque" text
+  "estado" text [not null, default: 'Nuevo']
+  "detenidoOrigen" text
+  "asignadoA" uuid
+  "categoria" text
+  "prioridad" text
+  "ultimaActividad" timestamptz [not null, default: `now()`]
+  "creadoEn" timestamptz [not null, default: `now()`]
+  "status" boolean [not null, default: true]
+  "fc" timestamptz [not null, default: `now()`]
+  "fum" timestamptz
+  "fumUser" uuid
+
+  indexes {
+    ("idCuenta", "conversationId") [unique]
+    "idArrendador" [name: 'ix_incidentes_arrendador']
+    "asignadoA" [name: 'ix_incidentes_asignado']
+    ("estado", "ultimaActividad") [name: 'ix_incidentes_estado']
+  }
+}
+
+Table "incidentes_remitentes" [note: 'Mapeo aprendido remitente(email)->inquilino/nave/parque para auto-vincular incidentes futuros (patrón arre_ordenante). Objeto nuevo v2. RLS: habilitado.'] {
+  "id" uuid [pk, default: `gen_random_uuid()`]
+  "email" text [not null, unique]
+  "idArrendador" text
+  "idNavArrend" text
+  "idNave" text
+  "idParque" text
+  "veces" integer [not null, default: 1]
+  "primeraVez" timestamptz [not null, default: `now()`]
+  "ultimaVez" timestamptz [not null, default: `now()`]
+}
+
+Table "incidentes_seguimientos" [note: 'Árbol de seguimientos de Soporte a Inquilinos: eventos automáticos + notas internas por incidente. Objeto nuevo v2. RLS: habilitado.'] {
+  "id" uuid [pk, default: `gen_random_uuid()`]
+  "idIncidente" uuid [not null]
+  "tipo" text [not null, default: 'evento']
+  "texto" text [not null]
+  "detalle" jsonb
+  "uid" uuid
+  "fc" timestamptz [not null, default: `now()`]
+
+  indexes {
+    ("idIncidente", "fc") [name: 'ix_incidentes_seguimientos_inc']
+  }
+}
+
+Table "inpc" [note: 'Guarda de manera mensula el inpc RLS: habilitado.'] {
+  "id" text [pk]
+  "fc" timestamptz [not null, default: `now()`]
+  "anio" smallint [not null]
+  "mes" smallint [not null]
+  "inpc" real [not null]
+  "nota" text [default: '']
+  "consecutivo" bigint [not null, unique]
+  "uidUM" uuid [note: 'uid de ultima modificacion']
+  "fum" timestamptz [note: 'fecha de ultima modificacion']
+  "uidr" uuid [note: 'uisuario que registro']
+}
+
+Table "inversionista" [note: 'RLS: habilitado.'] {
+  "idUser" uuid [not null]
+  "fc" timestamp [not null, default: `now()`]
+  "status" boolean [default: true]
+  "idInversionista" text [pk]
+  "nombre" text [not null, default: '']
+  "apellido1" text [not null, default: '']
+  "apellido2" text [not null, default: '']
+  "fecNacimiento" date
+  "telefono" text [not null, default: '']
+  "correo" text
+  "RFC" text [not null, default: '']
+  "CURP" text [not null, default: '']
+  "razonsocial" text
+  "personalidad" text
+  "idContpac" text [not null, default: '']
+  "NomComercial" text [not null, default: '']
+  "tipoCliente" text [not null, default: '1000', note: 'Tipo de cliente: Inversionista | Arrendatario | Ticket | Prueba    en el mismo orden en que aparecen los conceptos 1 cuando sea true y 0 cuando sea false']
+  "inversionista" boolean [not null, default: false]
+  "arrendatario" boolean [not null, default: false]
+  "ticket" boolean [not null, default: false]
+  "pruebas" boolean [not null, default: false]
+  "idEmpresa" text [not null, default: '']
+  "idRegFiscal" bigint [not null, default: '0']
+  "idusoCFDI" text [not null, default: '']
+  "usuarioFinal" boolean [not null, default: false]
+
+  indexes {
+    "idInversionista" [name: 'idx_inversionista_id']
+    "razonsocial" [name: 'idx_inversionista_razonsocial']
+    "pruebas" [name: 'inversionista_pruebas_idx']
+  }
+}
+
+Table "inversionista_docs" [note: 'RLS: habilitado.'] {
+  "idUser" text
+  "fc" timestamp [default: `now()`]
+  "status" boolean [default: true]
+  "idDocumento" text [pk]
+  "idInversionista" text
+  "titulo" text
+  "descripcion" text
+  "urldoc" text
+}
+
+Table "kvaAcometidas" [note: 'Acometida electrica: la fuente fisica contratada con CFE (capacidad en media y baja tension). Alimenta a uno o varios parques. Objeto nuevo v2; solo backend (service_role). RLS: habilitado.'] {
+  "idAcometida" uuid [pk, default: `gen_random_uuid()`]
+  "nombre" text [not null]
+  "tensionKv" numeric(6,2)
+  "capacidadMt" numeric(12,2) [not null, default: 0]
+  "capacidadBt" numeric(12,2) [not null, default: 0]
+  "folioCfe" text
+  "notas" text
+  "status" boolean [not null, default: true]
+  "uidr" uuid
+  "fc" timestamptz [not null, default: `now()`]
+}
+
+Table "kvaDevoluciones" [note: 'Acredita con documento que unos KVA VENDIDOS regresaron al parque. Mientras no exista, la nave no se puede liberar. Objeto nuevo v2; solo backend (service_role). RLS: habilitado.'] {
+  "idDevolucion" uuid [pk, default: `gen_random_uuid()`]
+  "idKvas" uuid [not null]
+  "cantidad" numeric(12,2) [not null]
+  "fechaDevolucion" date [not null, default: `CURRENT_DATE`]
+  "documento" text [not null]
+  "urldoc" text [not null]
+  "observaciones" text
+  "uidValida" uuid
+  "status" boolean [not null, default: true]
+  "uidr" uuid
+  "fc" timestamptz [not null, default: `now()`]
+
+  indexes {
+    "idKvas" [name: 'ix_kvadevoluciones_kvas']
+  }
+}
+
+Table "kvaNaveDocs" [note: 'Expediente de documentos de KVA de una nave (contratos, cartas de compra de KVA, actas de devolucion). Baja logica con motivo. RLS: habilitado.'] {
+  "idDoc" uuid [pk, default: `gen_random_uuid()`]
+  "idNave" text [not null, note: 'Nave duena del expediente. Los documentos se cuelgan de la NAVE, no de una asignacion concreta: un mismo contrato suele cubrir baja y media.']
+  "idParque" text
+  "titulo" text [not null]
+  "descripcion" text
+  "urldoc" text [not null, note: 'Ruta dentro del bucket PRIVADO kvaDocs (prefijo naves/<idNave>/). Nunca una URL publica: el backend firma la URL al leer.']
+  "status" boolean [not null, default: true, note: 'false = dado de baja. Se conserva la fila y el archivo para la trazabilidad.']
+  "motivoBaja" text
+  "uidr" uuid
+  "fc" timestamptz [not null, default: `now()`]
+
+  indexes {
+    ("idNave", "fc") [name: 'ix_kvanavedocs_nave_fc']
+  }
+}
+
+Table "kvaPlantillaVersiones" [note: 'Versiones INMUTABLES de una plantilla (una fila por guardado). Trigger prohibe UPDATE y DELETE. RLS: habilitado.'] {
+  "idPlantilla" uuid [not null]
+  "version" integer [not null]
+  "contenido" jsonb [not null]
+  "nota" text
+  "uidr" uuid [not null]
+  "fc" timestamptz [not null, default: `now()`]
+
+  indexes {
+    ("idPlantilla", "version") [pk]
+  }
+}
+
+Table "kvaPlantillas" [note: 'Cabecera de las plantillas de documentos de KVA (machotes). El texto vive en kvaPlantillaVersiones (inmutable). Baja logica con motivo. Solo la lee/escribe el backend (service_role). RLS: habilitado.'] {
+  "idPlantilla" uuid [pk, default: `gen_random_uuid()`]
+  "tipo" text [not null, note: 'ASIGNACION_CARGA | DEVOLUCION.']
+  "nombre" text [not null]
+  "descripcion" text
+  "versionActual" integer [not null, default: 1, note: 'Numero de la version vigente en kvaPlantillaVersiones. Sirve de bloqueo optimista al guardar.']
+  "status" boolean [not null, default: true]
+  "motivoBaja" text
+  "uidr" uuid [not null]
+  "fc" timestamptz [not null, default: `now()`]
+  "fumUser" uuid
+  "fum" timestamptz
+
+  indexes {
+    "tipo" [name: 'ix_kvaplantillas_tipo_vivas']
+    ("tipo", `lower(btrim(nombre))`) [name: 'ux_kvaplantillas_nombre_vivo', unique]
+  }
+}
+
+Table "kvasAsignados" [note: 'RLS: habilitado.'] {
+  "idKvas" uuid [pk, default: `gen_random_uuid()`]
+  "fc" timestamp [not null, default: `now()`]
+  "status" boolean [not null, default: true]
+  "uidr" uuid [not null]
+  "idNave" text [not null]
+  "cantKvas" numeric(12,2) [not null, default: 0]
+  "tipoTension" smallint [note: 'DEPRECADA (2026-08-03): sustituida por nivel. Se elimina en la migracion F1b, tras desplegar el codigo corregido.']
+  "tipoContrato" smallint [note: 'DEPRECADA (2026-08-03): sustituida por figura. Se elimina en la migracion F1b.']
+  "idParque" text [not null]
+  "nivel" text [not null, note: 'Nivel de tension del KVA asignado: MT = media, BT = baja. Sustituye al smallint tipoTension (sin catalogo y con convencion invertida entre el trigger y el codigo v2).']
+  "figura" text [not null, note: 'Bajo que figura se entrego el KVA: VENTA (se va con la nave; solo regresa al parque con devolucion acreditada) o RENTA (regresa solo al cerrar el vinculo). Sustituye al smallint tipoContrato.']
+  "etapa" text [not null, default: 'ASIGNADO', note: 'Etapa del tramite: COMPROMETIDO (apartado, caduca a 10 dias) o ASIGNADO (ya hay contrato con CFE). POR_ASIGNAR se elimino en F5c: eso ahora es naves.dotacion*.']
+  "contratoCfe" text [note: 'Numero de servicio/contrato de CFE del usuario final. Es lo que hace real la etapa ASIGNADO.']
+  "fechaContratoCfe" date
+  "idPropiedad" text
+  "idNavArrend" text
+  "cantDevuelta" numeric(12,2) [not null, default: 0, note: 'KVA ya devueltos al parque y acreditados con documento. Lo mantiene el trigger de kvaDevoluciones; NO se escribe a mano.']
+  "motivoBaja" text
+  "motivoAjuste" text [note: 'Por que se redujo la cantidad de una VENTA o se cambio su figura a RENTA. Obligatorio en esos dos casos: ambos hacen que la nave deje de estar bloqueada por el candado de devolucion sin que haya documento. Se guarda en la fila para que fn_auditoria lo registre junto al cambio que lo motivo.']
+  "venceCompromiso" timestamptz [note: 'Momento exacto en que caduca un COMPROMETIDO (10 dias desde que se aparto, renovable). El cron horario avisa a 3 dias y a 4 horas, y al vencer BORRA la fila avisando que se liberaron. NULL en cualquier otra etapa.']
+  "avisoPrevio" timestamptz [note: 'Cuando se envio el correo de "vence en 3 dias". NULL = no enviado. Se limpia al renovar.']
+  "avisoFinal" timestamptz [note: 'Cuando se envio el correo de "en 4 horas se elimina". NULL = no enviado. Se limpia al renovar.']
+
+  indexes {
+    "venceCompromiso" [name: 'ix_kvasasignados_compromisos']
+    "idNave" [name: 'ix_kvasasignados_nave']
+    ("idParque", "nivel") [name: 'ix_kvasasignados_parque']
+  }
+}
+
+Table "leads" [note: 'RLS: habilitado.'] {
+  "id" uuid [pk, default: `gen_random_uuid()`]
+  "uidr" uuid [not null, default: '896f01e5-283f-4bdb-b3f3-11381adedb30']
+  "status" boolean [not null, default: true]
+  "fc" timestamp [not null, default: `now()`]
+  "nombreLead" text
+  "telefono" text
+  "correo" text
+  "idInmobiliaria" uuid
+  "fechaContacto" timestamp [default: `now()`]
+  "fechaRegistro" timestamp [default: `now()`]
+  "mensaje" text
+  "uidRC" uuid [note: 'Responsable comercial']
+  "idEtapa" bigint
+  "idOrigen" bigint [not null, default: '0']
+  "idTipoCliente" bigint [not null, default: '0']
+  "idTipoOperacion" bigint [default: '0']
+  "idTipoVenta" bigint
+  "Etapa" text
+  "Origen" text
+  "tipoCliente" text
+  "tipoOperacion" text
+  "tipoVenta" text
+  "nomRC" text [default: 'Sin asignar']
+  "valor" "double precision" [default: '0']
+  "Aprobado" boolean [default: false, note: 'marca los leads que son aprobados para estar con los asesores']
+  "idAsesorInm" uuid
+  "idCampania" bigint
+}
+
+Table "leads_duplicate" [note: 'This is a duplicate of leads RLS: habilitado.'] {
+  "id" uuid [pk, default: `gen_random_uuid()`]
+  "uidr" uuid [not null, default: '896f01e5-283f-4bdb-b3f3-11381adedb30']
+  "status" boolean [not null, default: true]
+  "fc" timestamp [not null, default: `now()`]
+  "nombreLead" text
+  "telefono" text
+  "correo" text
+  "idInmobiliaria" uuid
+  "fechaContacto" timestamp [default: `now()`]
+  "fechaRegistro" timestamp [default: `now()`]
+  "mensaje" text
+  "uidRC" uuid [note: 'Responsable comercial']
+  "idEtapa" bigint
+  "idOrigen" bigint [not null, default: '0']
+  "idTipoCliente" bigint [not null, default: '0']
+  "idTipoOperacion" bigint [default: '0']
+  "idTipoVenta" bigint
+  "Etapa" text
+  "Origen" text
+  "tipoCliente" text
+  "tipoOperacion" text
+  "tipoVenta" text
+  "nomRC" text [default: 'Sin asignar']
+  "valor" "double precision" [default: '0']
+  "Aprobado" boolean [default: false, note: 'marca los leads que son aprobados para estar con los asesores']
+  "idAsesorInm" uuid
+}
+
+Table "leads_porAprobar" [note: 'Esta tabla guarda temporalmente los leads que se capturan por el link y estan pendientes de aprobación RLS: habilitado.'] {
+  "id" uuid [pk, default: `gen_random_uuid()`]
+  "uidr" uuid
+  "status" boolean [not null, default: true]
+  "fc" timestamp [not null, default: `now()`]
+  "nombreLead" text
+  "telefono" text
+  "correo" text
+  "idInmobiliaria" uuid
+  "fechaContacto" timestamp [default: `now()`]
+  "fechaRegistro" timestamptz [not null]
+  "mensaje" text
+  "uidRC" uuid [note: 'Responsable comercial']
+  "idEtapa" bigint
+  "idOrigen" bigint
+  "idTipoCliente" bigint
+  "idTipoOperacion" bigint
+  "idTipoVenta" bigint
+  "Etapa" text
+  "Origen" text
+  "tipoCliente" text
+  "tipoOperacion" text
+  "tipoVenta" text
+  "nomRC" text [not null, default: 'Sin asignar']
+  "valor" "double precision" [default: '0']
+  "aprobado" boolean
+  "idAsesorInm" uuid
+  "superficie" text [not null]
+  "KVAs" text [not null]
+  "ubicacion" text [not null, default: 'Indistinto']
+  "personaFisica" boolean [not null]
+  "uid_autorizador" uuid
+  "fecha_autorizacion" timestamptz
+  "motivo_rechazo" text
+}
+
+Table "lkr_cxp" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "estado" text
+  "nombreProveedor" text
+  "tipoProveedor" integer
+  "fecCFDI" date
+  "fecSolicitud" date
+  "folio" text
+  "nomCFDI" text
+  "parque" text
+  "nave" text
+  "concepto" text
+  "subtotal" "double precision"
+  "total" "double precision"
+  "montoAplicado" "double precision"
+  "moneda" text
+  "fecAutorizacion" timestamp
+  "fecPago" timestamp
+  "numSem" integer
+  "numAnio" integer
+  "numMes" integer
+  "rangoSemana" text
+  "ultimoComentario" text
+  "esUrgente" boolean
+  "completada" boolean
+  "tdc" boolean
+  "pagoInmediato" boolean
+  "diferido" boolean
+  "autorizadoFP" boolean
+  "tipoOperacion" smallint
+  "nomGerente" text
+  "lineaCaptura" text
+  "referencia" text
+  "fechaLimite" date
+  "cuenta" text
+  "seccion" text
+}
+
+Table "mail_avisos_rep" [note: 'Bitácora de los avisos de Complemento de Pago (REP) enviados por el cron cxp-aviso-complementos. Objeto nuevo de v2; solo lo escribe el backend (service_role). El índice único (fecha_mx, tipo, destinatario) hace cumplir la regla de negocio "máximo un correo al día por persona" incluso si el cron corre en dos instancias. RLS: habilitado.'] {
+  "id" bigint [pk, increment]
+  "fc" timestamptz [not null, default: `now()`]
+  "fecha_mx" date [not null, note: 'Día de calendario en hora de México (UTC-6) al que pertenece el aviso. Unidad del candado "uno al día".']
+  "tipo" text [not null, note: 'A quién va: proveedor (externo, aviso diario los últimos 5 días de su plazo) | solicitante (diario, misma ventana) | gerente (único, la víspera del corte del proveedor) | solicitante_bloqueo (víspera de que se le bloquee el sistema).']
+  "destinatario" text [not null]
+  "uid" uuid
+  "id_proveedor" text
+  "num_pendientes" integer [not null, default: 0]
+  "asunto" text [not null]
+  "html" text [not null]
+  "detalle" jsonb [not null, default: '[]', note: 'Arreglo de las parcialidades incluidas en el correo: idCxp, folio, proveedor, monto, fecPago.']
+  "estado" text [not null, note: 'en_curso: renglón reservado antes de enviar (evita que otra instancia mande el mismo correo). enviado: el SMTP lo aceptó. fallido: el SMTP lo rechazó o falló. omitido_sin_correo: el destinatario no tiene correo utilizable (p.ej. proveedores con el texto literal "null" en catProveedores.email).']
+  "error" text
+
+  indexes {
+    "fc" [name: 'ix_mail_avisos_rep_fc']
+    ("fecha_mx", "tipo", "destinatario") [name: 'ux_mail_avisos_rep_dia', unique]
+  }
+}
+
+Table "mail_recordatorios_aprobacion" [note: 'Bitacora de correos de recordatorio de aprobacion CxP (telemetria, append-only, solo backend). RLS: habilitado.'] {
+  "id" bigint [pk]
+  "enviado_en" timestamptz [not null, default: `now()`]
+  "uid_aprobador" uuid [not null]
+  "email" text [not null]
+  "nombre" text
+  "num_pendientes" integer [not null]
+  "asunto" text [not null]
+  "html" text [not null]
+  "solicitudes" jsonb [not null, default: '[]']
+  "estado" text [not null]
+  "error" text
+
+  indexes {
+    "enviado_en" [name: 'ix_mail_recordatorios_aprobacion_enviado']
+  }
+}
+
+Table "manuales" [note: 'RLS: habilitado.'] {
+  "idManual" text [pk]
+  "fc" timestamp [not null, default: `now()`]
+  "status" boolean [not null, default: true]
+  "titulo" text [not null]
+  "descripcion" text
+  "urlManual" text [not null]
+}
+
+Table "messages" [note: 'RLS: habilitado.'] {
+  "id" uuid [pk, default: `uuid_generate_v4()`]
+  "user_message" text [not null]
+  "assistant_message" text [not null]
+  "timestamp" timestamptz [not null, default: `now()`]
+}
+
+Table "movbancarios" [note: 'RLS: habilitado.'] {
+  "idmov" text [pk]
+  "fc" timestamptz [not null, default: `now()`]
+  "asunto" text
+  "genero" text
+  "fecOperacion" date
+  "horaOperacion" "time without time zone"
+  "ordenante" text
+  "ctaDestino" text
+  "bcoDestino" text
+  "beneficiario" text
+  "aplicar" text
+  "importe" "double precision"
+  "cancepto" text
+  "referencia" text
+  "autorizacion" text
+  "rastreo" text [not null, unique]
+  "uidAsignado" text
+  "tipo" text [not null, default: 'Transferencias']
+  "bancoEmisor" text
+  "aplicado" boolean [not null, default: false]
+  "folioCFDI" text [note: 'UUID de la factura a la que se le aplico el pago']
+  "numAnio" integer [default: `EXTRACT(year FROM "fecOperacion")`]
+  "numMes" integer [default: `EXTRACT(month FROM "fecOperacion")`]
+  "idArrePdp" text [note: 'El id del arrendamiento separado por un - y el numero de la partida']
+  "idtipo" integer [default: ` CASE WHEN (tipo = 'Transferencia'::text) THEN`]
+  "imgComp" text
+  "manual" boolean [not null, default: false]
+  "Operacion" text [not null, default: 'Transferencia Interbancaria SPEI']
+  "moneda" text [default: 'MNX']
+  "idUnico" text
+
+  indexes {
+    "idUnico" [name: '"movbancarios_idUnico_unico"', unique]
+  }
+}
+
+Table "n8n_cxp_resumen" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "uidr" uuid
+  "estado" text
+  "idEstado" smallint
+  "nombre" text
+  "apellidos" text
+  "email" text
+  "count" bigint
+}
+
+Table "n8n_cxp_x_autorizar" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "uidGerente" text
+  "estado" text
+  "idEstado" smallint
+  "nombre" text
+  "apellidos" text
+  "email" text
+  "count" bigint
+}
+
+Table "naves" [note: 'RLS: habilitado.'] {
+  "idUser" text
+  "fc" timestamp [default: `now()`]
+  "status" boolean [default: true]
+  "idNave" text [pk]
+  "idParque" text
+  "situacion" text
+  "lote" integer [not null, default: 0]
+  "mza" integer [not null, default: 0]
+  "terreno" "double precision" [not null, default: '0']
+  "construccion" "double precision" [not null, default: '0']
+  "precio" "double precision" [not null, default: '0']
+  "fecEntrega" date
+  "numNave" integer
+  "fum" timestamp
+  "fumUser" text
+  "numNaveNAME" text
+  "Arrendada" boolean [not null, default: false]
+  "esTicket" boolean [not null, default: false]
+  "dotacionMt" numeric(12,2) [not null, default: 0, note: 'KVA de MEDIA que le corresponden a la nave por disposicion del parque.']
+  "dotacionBt" numeric(12,2) [not null, default: 0, note: 'KVA de BAJA que le corresponden a la nave por disposicion del parque, tenga o no cliente. Es capacidad reservada por diseno, NO entregada: lo entregado vive en kvasAsignados.']
+
+  indexes {
+    "idParque" [name: '"naves_idParque_idx"']
+  }
+}
+
+Table "notasEntidad" [note: 'Notas/chat por entidad (reutilizable). Se ubica por modulo+pantalla+entidadTipo+entidadId. tipo=usuario (persona) o sistema (aviso de MontseAI, agrupable vía detalle.cambios). Objeto nuevo v2; solo backend (service_role). RLS: habilitado.'] {
+  "id" uuid [pk, default: `gen_random_uuid()`]
+  "modulo" text [not null]
+  "pantalla" text [not null]
+  "entidadTipo" text [not null]
+  "entidadId" text [not null]
+  "tipo" text [not null, default: 'usuario']
+  "evento" text [note: 'Solo tipo=sistema: cambio_manual | inpc | contrato | cancelacion | liberacion.']
+  "texto" text [not null]
+  "detalle" jsonb [note: 'Tipo=sistema: datos del aviso (p. ej. cambios[] agrupados con campo, antes→después).']
+  "uid" uuid [note: 'Autor (tipo=usuario) o quien provocó el cambio (tipo=sistema). Sale del JWT, nunca del body.']
+  "fc" timestamptz [not null, default: `now()`]
+  "fa" timestamptz [not null, default: `now()`, note: 'Última actualización (los avisos agrupados se actualizan en vez de duplicarse).']
+
+  indexes {
+    ("modulo", "entidadTipo", "entidadId", "fc") [name: '"notasEntidad_entidad_idx"']
+    ("modulo", "pantalla", "entidadTipo", "entidadId", "fc") [name: '"notasEntidad_pantalla_idx"']
+  }
+}
+
+Table "pagos" [note: 'RLS: habilitado.'] {
+  "idPago" text [pk]
+  "uid" text
+  "fc" timestamp [not null, default: `now()`]
+  "status" boolean [default: true]
+  "idPdpDet" text
+  "tipomovimiento" integer [note: '1. Terreno | 2. Construccion | 3. ticket | 4. Arrendamiento']
+  "numPago" smallint
+  "fecha" date
+  "monto" "double precision"
+  "comprobante" text
+  "iva" "double precision"
+  "montosiniva" "double precision"
+  "idPdp" text
+  "idTicket" bigint
+  "tipoOperacion" smallint [default: '2', note: '0. Monto | 1. Pago | 2. Descuento']
+  "idPropiedad" text
+
+  indexes {
+    "fecha" [name: 'idx_pagos_fecha']
+    "idPdpDet" [name: 'idx_pagos_idpdet']
+    "tipomovimiento" [name: 'idx_pagos_tipomovimiento']
+    "idPdp" [name: '"pagos_idPdp_idx"']
+  }
+}
+
+Table "parametros" [note: 'RLS: habilitado.'] {
+  "id" text [pk]
+  "fc" timestamp [not null, default: `now()`]
+  "status" boolean [not null, default: true]
+  "nombre" text
+  "idShort" text
+}
+
+Table "parque_responsables" [note: 'Responsables de parque (N por parque) para notificaciones de incrementos INPC de Arrendatarios. uid = catUsers.uid (activo y con correo; valida el backend). Sin FK dura (patrón del proyecto). Baja = DELETE (queda rastro en auditoria). RLS: habilitado.'] {
+  "id" uuid [pk, default: `gen_random_uuid()`]
+  "idParque" text [not null]
+  "uid" text [not null]
+  "uidr" text
+  "fc" timestamptz [not null, default: `now()`]
+
+  indexes {
+    ("idParque", "uid") [unique]
+  }
+}
+
+Table "parques" [note: 'RLS: habilitado.'] {
+  "idUser" text
+  "fc" timestamp [default: `now()`]
+  "status" boolean [default: true]
+  "idParque" text [pk]
+  "nomParque" text
+  "naves" bigint
+  "direccion" text
+  "esTicket" boolean [not null, default: false]
+  "kvasMt" numeric(12,2) [not null, default: 0, note: 'Capacidad electrica del parque en MEDIA tension (KVA). Antes se llamaba kvasAlta.']
+  "kvasBt" numeric(12,2) [not null, default: 0, note: 'Capacidad electrica del parque en BAJA tension (KVA). Antes se llamaba kvasMedia.']
+  "kvasMtDisponibles" numeric(12,2) [not null, default: 0, note: 'KVA de media tension sin asignar. Lo recalcula kva_recalcular_disponibles(); puede ser NEGATIVO si hay sobregiro.']
+  "kvasBtDisponibles" numeric(12,2) [not null, default: 0, note: 'KVA de baja tension sin asignar. Lo recalcula kva_recalcular_disponibles(); puede ser NEGATIVO si hay sobregiro.']
+  "kvasMtUtilizados" numeric(12,2) [default: `("kvasMt" - "kvasMtDisponibles")`]
+  "kvasBtUtilizados" numeric(12,2) [default: `("kvasBt" - "kvasBtDisponibles")`]
+  "idAcometida" uuid [note: 'Acometida de la que cuelga el parque. NULL si aun no se captura. La suma de capacidades de los parques de una acometida no deberia exceder la de la acometida (se valida en backend, no se bloquea).']
+  "kvasAlta" numeric(12,2) [default: `"kvasMt"`, note: 'TEMPORAL: espejo de kvasMt para el codigo viejo mientras se despliega v2.60.0. Eliminar tras el deploy.']
+  "kvasMedia" numeric(12,2) [default: `"kvasBt"`, note: 'TEMPORAL: espejo de kvasBt para el codigo viejo mientras se despliega v2.60.0. Eliminar tras el deploy.']
+  "kvasAltaDisponibles" numeric(12,2) [default: `"kvasMtDisponibles"`]
+  "kvasMediaDisponibles" numeric(12,2) [default: `"kvasBtDisponibles"`]
+  "kvasAltaUtilizados" numeric(12,2) [default: `("kvasMt" - "kvasMtDisponibles")`]
+  "kvasMediaUtilizados" numeric(12,2) [default: `("kvasBt" - "kvasBtDisponibles")`]
+  "dotacionMtNave" numeric(12,2) [not null, default: 0, note: 'KVA de MEDIA que se le dan por defecto a cada nave NUEVA de este parque.']
+  "dotacionBtNave" numeric(12,2) [not null, default: 0, note: 'KVA de BAJA que se le dan por defecto a cada nave NUEVA de este parque. Solo es la semilla: la dotacion real vive en naves.dotacionBt y se edita por nave.']
+
+  indexes {
+    "idAcometida" [name: 'ix_parques_acometida']
+  }
+}
+
+Table "pdp" [note: 'RLS: habilitado.'] {
+  "uid" text
+  "fc" timestamp [not null, default: `now()`]
+  "status" boolean [default: true]
+  "idPdp" text [pk]
+  "idPropiedad" text
+  "pdpactivo" boolean [default: true]
+  "montoterreno" "double precision"
+  "montoobra" "double precision"
+  "monto" "double precision"
+  "frecuencia" text
+  "cantpagos" integer
+  "idvendedor" text
+  "Editable" boolean [default: false]
+  "esTicket" boolean [not null, default: false]
+  "montoPagado" "double precision" [default: '0']
+  "MontoCompleto" boolean [default: ` CASE WHEN (monto IS NULL) THEN NULL::boolean `]
+  "escriturada" boolean [not null, default: false, note: 'Estatus de escrituración de la propiedad: true = Escriturada, false = Pendiente.']
+  "fechaEscrituracion" date [note: 'Fecha de escrituración de la propiedad (capturada en Ventas > Escrituras).']
+
+  indexes {
+    "idPropiedad" [name: '"pdp_idPropiedad_idx"']
+  }
+}
+
+Table "pdpDetalle" [note: 'RLS: habilitado.'] {
+  "uid" text [not null]
+  "fc" timestamp [not null, default: `now()`]
+  "status" boolean [not null, default: true]
+  "idPdpDet" text [pk]
+  "idPdp" text [not null]
+  "numPago" integer
+  "fecha" date
+  "monto" "double precision"
+  "pago_fecha" date
+  "pago_monto" "double precision"
+  "validado_fecha" date
+  "validado_monto" "double precision"
+  "idPropiedad" text
+  "idNave" text
+  "idInversionista" text
+  "idVendedor" text
+  "ultimoPago" boolean [default: false]
+  "tipoPago" text [default: 'Parcialidad']
+  "escriturada" boolean [not null, default: false]
+  "fechaEscrituracion" date
+
+  indexes {
+    "fecha" [name: 'idx_pd_detalle_fecha']
+    "idInversionista" [name: 'idx_pd_detalle_idinversionista']
+    "idPdpDet" [name: 'idx_pd_detalle_idpdet']
+    "idPropiedad" [name: 'idx_pd_detalle_idpropiedad']
+    "idPdp" [name: '"pdpDetalle_idPdp_idx"']
+  }
+}
+
+Table "perfil" [note: 'RLS: habilitado.'] {
+  "idUser" text
+  "fc" timestamp [default: `now()`]
+  "status" boolean [default: true]
+  "nivel" smallint [pk]
+  "nomPerfil" text
+}
+
+Table "propiedades" [note: 'RLS: habilitado.'] {
+  "idUser" text
+  "fc" timestamp [default: `now()`]
+  "status" boolean [default: true]
+  "idPropiedad" text [pk]
+  "idInversionista" text [not null, default: 'tbd']
+  "idNave" text
+  "tienenPdp" boolean [not null]
+  "idPdp" text
+  "pdpActivo" boolean [not null]
+  "nomDescriptivo" text
+  "idParque" text
+  "PActual" boolean [default: true, note: 'Propietario actual de la nave']
+  "esTicket" boolean [default: false]
+  "tieneRgPdp" boolean [not null, default: false]
+  "tieneRaPdp" boolean [not null, default: false]
+  "rgPdpActivo" boolean [not null, default: false]
+  "raPdpActivo" boolean [not null, default: false]
+  "motivoBaja" text [note: 'Motivo de negocio de la desvinculacion de la propiedad de venta (status=false). Lo escribe desvincularNave y lo audita trg_auditoria; el actor/fecha viven en la tabla auditoria.']
+
+  indexes {
+    "idPropiedad" [name: 'idx_propiedades_id']
+    "nomDescriptivo" [name: 'idx_propiedades_nomdescriptivo']
+    "pdpActivo" [name: 'idx_propiedades_pdpactivo']
+    "idInversionista" [name: '"propiedades_idInversionista_idx"']
+    "idPdp" [name: '"propiedades_idPdp_idx"']
+    "status" [name: 'propiedades_status_idx']
+  }
+}
+
+Table "proveedoresDocsCFDI" [note: 'RLS: habilitado.'] {
+  "fc" timestamp [not null, default: `now()`]
+  "status" boolean [not null, default: true]
+  "titulo" text
+  "descripcion" text
+  "urldoc" text
+  "idCxp" text
+  "idArchivo" text [pk]
+  "tipo" integer [note: '1 = PDF | 2 = XML']
+}
+
+Table "raConceptos" [note: 'RLS: habilitado.'] {
+  "idRaConceptos" text [pk]
+  "fc" timestamp [not null, default: `now()`]
+  "status" boolean [default: true]
+  "idRtaA" text
+  "concepto" text
+  "monto" "double precision"
+  "mesInicio" integer
+  "meses" integer
+  "IVA" "double precision"
+  "total" "double precision"
+  "uid" text
+}
+
+Table "raPdp" [note: 'RLS: habilitado.'] {
+  "idRtaA" text [pk]
+  "uid" text
+  "fc" timestamp [not null, default: `now()`]
+  "status" boolean [default: true]
+  "idPropiedad" text
+  "fecInicio" date
+  "fecFin" date
+  "duracionRenta" integer
+  "comSPH" real
+  "m2Construccion" real
+  "precioM2" real
+  "rtaAdministrada" "double precision"
+  "rentaActiva" boolean
+}
+
+Table "raPdpDetalle" [note: 'RLS: habilitado.'] {
+  "idRAdet" text [pk]
+  "uid" text
+  "fc" timestamp [default: `now()`]
+  "status" boolean [default: true]
+  "idRtaA" text
+  "numPago" integer
+  "fecha" date
+  "monto" "double precision"
+  "statusPago" boolean
+  "razonRetencion" text
+  "compCFDI" text
+  "idMovBancario" text [note: 'id del del movimiento por el cual se realizo la transferencia']
+  "subtotal" "double precision"
+  "IVA" "double precision"
+  "total" "double precision"
+  "concepto" text
+  "comentarios" text
+  "subtotalFactura" "double precision" [not null, default: '0']
+  "subtotalComprobante" "double precision"
+  "comentarioPago" text
+  "fechaPago" date
+  "comentariosFactura" text
+  "fechaFactura" date
+  "fum" timestamp [note: 'Fecha ultimo movimiento']
+  "uidum" uuid [note: 'uid ultimo movimiento']
+  "uuidCFDI" text
+}
+
+Table "reporte_html_parts" [note: 'RLS: habilitado.'] {
+  "id" integer [pk, increment]
+  "nombre" text [not null, unique]
+  "contenido" text [not null]
+  "fc" timestamptz [default: `now()`]
+}
+
+Table "rgConceptos" [note: 'RLS: habilitado.'] {
+  "idRgConceptos" text [pk]
+  "fc" timestamp [not null, default: `now()`]
+  "status" boolean [default: true]
+  "idRtaG" text
+  "concepto" text
+  "monto" "double precision"
+  "mesInicio" integer
+  "meses" integer
+  "IVA" "double precision"
+  "total" "double precision"
+  "uid" text
+}
+
+Table "rgPdp" [note: 'RLS: habilitado.'] {
+  "idRtaG" text [pk]
+  "uid" text [not null]
+  "fc" timestamp [not null, default: `now()`]
+  "status" boolean [not null, default: true]
+  "idPropiedad" text
+  "rentaActiva" boolean
+  "precioM2" "double precision"
+  "tasaIVA" "double precision"
+  "fechaInicio" date
+  "duracionRenta" integer
+  "estadoRenta" integer [not null, note: '1. Borrador | 2.- No Aprobada | 3. Aprobado | 4. Activo']
+  "observaciones" text
+  "fechaFin" date
+  "subtotal" "double precision"
+  "m2Construccion" "double precision" [not null, default: '0', note: 'Metros de construccion']
+  "iva" "double precision" [default: '0']
+  "total" "double precision" [default: '0']
+  "tieneRg" boolean [not null, default: true]
+  "cumpMin" "double precision"
+  "proporcional" boolean [not null, default: true]
+  "incrementoAnual" "double precision"
+}
+
+Table "rgPdpDetalle" [note: 'RLS: habilitado.'] {
+  "idRGdet" text [pk]
+  "uid" text
+  "fc" timestamp [default: `now()`]
+  "status" boolean [default: true]
+  "idRtaG" text
+  "numPago" integer
+  "concepto" text
+  "fecha" date
+  "subtotal" "double precision"
+  "statusPago" boolean
+  "razonRetencion" text
+  "comentarios" text
+  "fechaFactura" timestamp
+  "subtotalFactura" "double precision" [not null, default: '0']
+  "compCFDI" text
+  "comentariosFactura" text
+  "fechaPago" date
+  "subtotalComprobante" "double precision"
+  "idMovBancario" text [note: 'id del movimiento bancario de la transferencia']
+  "comentariosPago" text
+  "fum" timestamp [note: 'fecha ultimo movimiento']
+  "uidum" uuid [note: 'usuario ultimo movimiento']
+  "uuidCFDI" text
+}
+
+Table "segDetallesPlantilla" [note: 'RLS: habilitado.'] {
+  "idDetalle" uuid [pk, default: `gen_random_uuid()`]
+  "fc" timestamptz [default: `now()`]
+  "status" boolean [not null, default: true]
+  "idPlantilla" uuid [not null]
+  "modulo" text [not null]
+  "seccion" text [not null]
+  "area" text
+  "acceso" boolean [not null, default: false]
+  "clave" smallint
+
+  indexes {
+    ("idPlantilla", "modulo", "seccion", "area") [unique]
+    "acceso" [name: 'idx_segdetalles_acceso']
+    "modulo" [name: 'idx_segdetalles_modulo']
+    "idPlantilla" [name: 'idx_segdetalles_plantilla']
+    "status" [name: 'idx_segdetalles_status']
+  }
+}
+
+Table "segModulos" [note: 'Modulos de la plataforma RLS: habilitado.'] {
+  "idsegModulos" uuid [pk, default: `gen_random_uuid()`]
+  "fc" timestamptz [not null, default: `now()`]
+  "modulo" "Modulos" [not null]
+  "seccion" text [not null]
+  "area" text
+  "clave" smallint [not null, unique, default: '0']
+}
+
+Table "segModulosUsuarios" [note: 'Permisos por usuario RLS: habilitado.'] {
+  "idsegModulos" uuid [pk, default: `gen_random_uuid()`]
+  "fc" timestamptz [not null, default: `now()`]
+  "modulo" text [not null]
+  "seccion" text [not null]
+  "area" text
+  "uid" uuid [not null, note: 'Usuario']
+  "acceso" boolean [not null, default: false, note: 'determina si tiene acceso o no a la seccion']
+  "clave" smallint
+}
+
+Table "segPlantillasPermisos" [note: 'RLS: habilitado.'] {
+  "idPlantilla" uuid [pk, default: `gen_random_uuid()`]
+  "fc" timestamptz [default: `now()`]
+  "status" boolean [not null, default: true]
+  "nombrePlantilla" text [not null, unique]
+  "descripcion" text
+  "uidCreador" uuid [not null]
+  "fechaCreacion" timestamptz [default: `now()`]
+  "fechaUltimaModificacion" timestamptz
+  "uidModificador" uuid
+  "esPublica" boolean [not null, default: false]
+  "categoria" text [not null, default: 'General']
+
+  indexes {
+    "categoria" [name: 'idx_segplantillas_categoria']
+    "uidCreador" [name: 'idx_segplantillas_creador']
+    "esPublica" [name: 'idx_segplantillas_publicas']
+    "status" [name: 'idx_segplantillas_status']
+  }
+}
+
+Table "seguimientoComentarios" [note: 'RLS: habilitado.'] {
+  "idComentario" text [pk]
+  "uidr" text
+  "status" boolean
+  "fc" timestamp [not null, default: `now()`]
+  "idCliente" text
+  "idLead" text
+  "comentario" text
+  "fechaComentario" date
+}
+
+Table "soporte_imagenes" [note: 'RLS: habilitado.'] {
+  "id" bigint [pk]
+  "fc" timestamptz [not null, default: `now()`]
+  "incidencia" text [not null]
+  "url" text [not null]
+  "nomArchivo" text
+  "ext" text
+}
+
+Table "soporte_seguimiento" [note: 'RLS: habilitado.'] {
+  "id" bigint [pk]
+  "incidencia" text [not null]
+  "fc" timestamptz [not null, default: `now()`]
+  "uidc" uuid [not null]
+  "comentario" text
+}
+
+Table "soportes" [note: 'RLS: habilitado.'] {
+  "id" uuid [pk, unique, default: `gen_random_uuid()`]
+  "fc" timestamptz [not null, default: `now()`]
+  "status" text [not null, default: 'Abierto', note: 'Abierto | En Proceso | Cerrado']
+  "uid" uuid
+  "fechaRecepcion" timestamp
+  "parque" text
+  "nave" text
+  "reporto" text
+  "telefono" text
+  "propietario" boolean
+  "descripcion" text
+  "insidencia" text [not null, unique]
+  "correo" text [note: 'cuenta de correo de donde se recibe']
+  "mensaje" text [not null]
+  "asunto" text
+  "finalizado" boolean [default: ` CASE WHEN (status = 'Cerrado'::text) THEN tru`]
+}
+
+Table "tareas" [note: 'RLS: habilitado.'] {
+  "id" bigint [pk]
+  "fc" timestamptz [not null, default: `now()`]
+  "uid" text
+  "status" boolean [default: true]
+  "titulo" text
+  "Descripcion" text
+  "fechaEntrega" date
+  "uidAsignado" text
+  "statusTarea" smallint
+  "publica" boolean [default: true]
+  "prioridad" smallint
+  "uidSolicito" text
+}
+
+Table "tareas_Notas" [note: 'RLS: habilitado.'] {
+  "id" bigint [pk]
+  "fc" timestamp [not null, default: `now()`]
+  "uid" text
+  "idTarea" bigint
+  "comentarios" text
+}
+
+Table "tickets" [note: 'RLS: habilitado.'] {
+  "id" bigint [pk]
+  "fc" timestamp [not null, default: `now()`]
+  "uid" text
+  "status" boolean [default: true]
+  "parque" text [default: 'A3']
+  "nave" text
+  "idPropietario" text
+  "fecha" date [note: 'fecha compromiso de pago']
+  "monto" "double precision" [note: 'monto estipulado']
+}
+
+Table "v2_changelog" [note: 'Changelog / versiones del ERP v2 (SemVer). Objeto nuevo v2; solo lo lee el backend (service_role). El frontend lo consume por GET /api/changelog. RLS: habilitado.'] {
+  "id" bigint [pk]
+  "version" text [not null, unique]
+  "fecha" date [not null]
+  "titulo" text
+  "cambios" jsonb [not null, default: '[]']
+  "publicada" boolean [not null, default: true]
+  "creadoEn" timestamptz [not null, default: `now()`]
+  "creadoPor" uuid
+  "fum" timestamptz
+  "fumUser" uuid
+
+  indexes {
+    "fecha" [name: 'ix_v2_changelog_fecha']
+  }
+}
+
+Table "v2_cron_ejecuciones" [note: 'RLS: habilitado.'] {
+  "id" bigint [pk]
+  "tarea" text [not null]
+  "origen" text [not null, default: 'programada']
+  "estado" text [not null]
+  "mensaje" text
+  "detalle" jsonb
+  "inicio" timestamptz [not null, default: `now()`]
+  "fin" timestamptz
+  "duracion_ms" integer
+  "ejecutado_por" uuid
+  "creado_en" timestamptz [not null, default: `now()`]
+
+  indexes {
+    "inicio" [name: 'ix_v2_cron_ejec_inicio']
+    ("tarea", "inicio") [name: 'ix_v2_cron_ejec_tarea_inicio']
+  }
+}
+
+Table "v2_invitaciones" [note: 'Invitaciones de registro de usuarios del ERP v2 (objeto nuevo). Solo lo lee/escribe el backend (service_role). El token crudo solo viaja en el correo; en BD se guarda su hash SHA-256. RLS: habilitado.'] {
+  "id" uuid [pk, default: `gen_random_uuid()`]
+  "email" text [not null]
+  "nombre" text
+  "apellidos" text
+  "idPerfil" integer [not null, default: 5]
+  "tokenHash" text [not null, unique]
+  "estado" text [not null, default: 'pendiente']
+  "invitadoPor" uuid
+  "uidCreado" uuid
+  "agregadoACorreos" boolean [not null, default: false]
+  "fecExpira" timestamptz [not null]
+  "fecAcepta" timestamptz
+  "creadoEn" timestamptz [not null, default: `now()`]
+  "fum" timestamptz
+  "fumUser" uuid
+
+  indexes {
+    `lower(email)` [name: 'ix_v2_invitaciones_email']
+  }
+}
+
+Table "v2_soporte_mensajes" [note: 'Mensajes del Agente de IA de Soporte v2 (pregunta/respuesta). modulos_detectados = documentos de la KB usados (trazabilidad del RAG). RLS: habilitado.'] {
+  "uuid" uuid [pk, default: `gen_random_uuid()`]
+  "session_id" uuid [not null]
+  "uid_usuario" uuid [not null]
+  "pregunta" text [not null]
+  "respuesta" text [not null, default: '']
+  "modulos_detectados" text[] [not null, default: `'{}'`]
+  "ruta_origen" text
+  "escalable" boolean [not null, default: false]
+  "tokens_entrada" integer
+  "tokens_salida" integer
+  "fc" timestamptz [not null, default: `now()`]
+  "debug_sql" text
+  "debug_meta" jsonb
+  "capturaPath" text [note: 'Path de la captura de pantalla adjunta en el bucket privado soporteCapturas (null si el mensaje no llevó captura). Se sirve con URL firmada.']
+
+  indexes {
+    ("session_id", "fc") [name: 'ix_v2_soporte_mensajes_sesion']
+  }
+}
+
+Table "v2_soporte_sesiones" [note: 'Sesiones (hilos) del Agente de IA de Soporte v2. Objeto nuevo v2; solo lo lee/escribe el backend (service_role). RLS: habilitado.'] {
+  "uuid" uuid [pk, default: `gen_random_uuid()`]
+  "uid_usuario" uuid [not null]
+  "titulo" text
+  "status" boolean [not null, default: true]
+  "fc" timestamptz [not null, default: `now()`]
+  "fum" timestamptz
+  "fumUser" uuid
+
+  indexes {
+    ("uid_usuario", "fc") [name: 'ix_v2_soporte_sesiones_uid']
+  }
+}
+
+Table "v2_soporte_tickets" [note: 'Tickets de escalación del Agente de IA de Soporte v2. Se crean SOLO tras confirmación explícita del usuario. Objeto nuevo v2. RLS: habilitado.'] {
+  "uuid" uuid [pk, default: `gen_random_uuid()`]
+  "uid_usuario" uuid [not null]
+  "session_id" uuid
+  "modulo" text
+  "ruta" text
+  "asunto" text [not null]
+  "resumen" text [not null]
+  "estado" text [not null, default: 'abierto']
+  "fc" timestamptz [not null, default: `now()`]
+  "fum" timestamptz
+  "fumUser" uuid
+
+  indexes {
+    ("estado", "fc") [name: 'ix_v2_soporte_tickets_estado']
+  }
+}
+
+Table "v_ContratosTresMeses" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "idArrePdp" text
+  "fecInicio" date
+  "plazo" smallint
+  "fecha" timestamp
+  "concepto" text
+  "numPartida" integer
+  "nomDescriptivo" text
+}
+
+Table "v_ResumenPagos" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "anio" integer
+  "mes" integer
+  "estado_pago" text
+  "cantidad_pagos" bigint
+  "total_monto_programado" "double precision"
+  "total_pagos_realizados" "double precision"
+  "diferencia" "double precision"
+  "porcentaje_cumplimiento" numeric
+}
+
+Table "v_Totales_Anual_Mes" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "anio" numeric
+  "mes" numeric
+  "suma_monto" "double precision"
+  "terreno" "double precision"
+  "construccion" "double precision"
+  "ticket" "double precision"
+  "TotalPagos" "double precision"
+  "balance" "double precision"
+  "descuentos" "double precision"
+  "pdpActivo" boolean
+}
+
+Table "v_actividades_completo" [note: 'VISTA MATERIALIZADA de solo lectura. RLS: NO habilitado.'] {
+  "id" uuid
+  "tipo_actividad" text
+  "fecha" timestamp
+  "nombre" text
+  "mensaje" text
+  "nivel_calor" smallint
+  "nombreLead" text
+  "etapa" text
+  "responsable_comercial" text
+
+  indexes {
+    "id" [name: 'idx_actividades_completo_id', unique]
+    "fecha" [name: 'idx_actividades_fecha']
+    "tipo_actividad" [name: 'idx_actividades_tipo']
+  }
+}
+
+Table "v_arreContratosUnMes" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "idArrePdp" text
+  "fecInicio" date
+  "plazo" smallint
+  "fecha" timestamp
+  "concepto" text
+  "numPartida" integer
+  "nomDescriptivo" text
+}
+
+Table "v_arreNavConPdp" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "idNavArrend" text
+  "idArrendador" text
+  "idArrePdp" text
+  "tienePdp" boolean
+  "pdpActivo" boolean
+  "fecInicio" date
+  "plazo" integer
+  "deposito" "double precision"
+  "precioM2" real
+  "construccionM2" real
+  "rtaBase" "double precision"
+  "INPC" "double precision"
+  "INPCPlus" "double precision"
+  "pm2Admin" "double precision"
+  "pm2Mtto" "double precision"
+  "pm2Vig" "double precision"
+}
+
+Table "v_arrecontratosproximos" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "idArrePdp" text
+  "fecInicio" date
+  "plazo" smallint
+  "fecha" timestamp
+  "concepto" text
+  "numPartida" integer
+  "nomDescriptivo" text
+}
+
+Table "v_arrenPdpMes" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "fecha" timestamp
+  "idArrePdp" text
+  "idArrePdpDet" text
+  "mes" numeric
+  "anio" numeric
+  "nomDescriptivo" text
+  "razonsocial" text
+  "concepto" text
+  "cantidad" real
+  "balance" "double precision"
+}
+
+Table "v_arrenPdpMesTotales" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "fecha" timestamp
+  "idArrePdp" text
+  "idArrePdpDet" text
+  "numPartida" integer
+  "mes" numeric
+  "anio" numeric
+  "nomDescriptivo" text
+  "razonsocial" text
+  "concepto" text
+  "cantidad" real
+  "balance" "double precision"
+}
+
+Table "v_arrendadasNaves" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "idNavArrend" text
+  "idArrendatario" text
+  "idParque" text
+  "idNave" text
+  "tienePdp" boolean
+  "pdpActivo" boolean
+  "idArrendadoPdp" text
+  "situacion" text
+  "lote" integer
+  "mza" integer
+  "terreno" "double precision"
+  "construccion" "double precision"
+  "precio" "double precision"
+  "numNave" integer
+  "numNaveNAME" text
+  "Arrendada" boolean
+  "esTicket" boolean
+  "nomParque" text
+  "nomDescriptivo" text
+  "FecUP" timestamp
+}
+
+Table "v_arrepdpdet_totales" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "numPartida" integer
+  "anio" smallint
+  "fecha" date
+  "pm2" "double precision"
+  "constM2" "double precision"
+  "INPC" real
+  "ptsINPC" real
+  "totalINPC" real
+  "ciclo" integer
+  "total_cantidad" numeric
+  "idArrePdp" text
+}
+
+Table "v_autorizaciones" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "idAutorizaciones" bigint
+  "fc" timestamp
+  "status" boolean
+  "nivelAutorizacion" smallint
+  "pantalla" text
+  "idReferencia" text
+  "uidSolicito" text
+  "justificacion" text
+  "uidAutorizo" text
+  "autorizacion" text
+  "statusAutorizacion" smallint
+  "fAutorizacion" timestamp
+  "nombre_solicitante" text
+  "nombre_autorizador" text
+}
+
+Table "v_box_cumpl_pdp" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "anio" numeric
+  "mes" numeric
+  "estado_pago" text
+  "pdpActivo" boolean
+  "cantidad_pagos" bigint
+  "monto_programado" "double precision"
+  "monto_pagado" "double precision"
+}
+
+Table "v_comentarios" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "fc" timestamptz
+  "status" boolean
+  "idPago" text
+  "idPdpDet" text
+  "comentario" text
+  "uid" text
+  "usuario" text
+}
+
+Table "v_configPdpDet" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "idPropiedad" text
+  "idPdp" text
+  "idPdpDet" text
+  "numPago" integer
+  "fecha" date
+  "monto" "double precision"
+  "tienePagos" boolean
+  "tipoPago" text
+  "idNave" text
+  "pagos" bigint
+  "cantpagos" integer
+}
+
+Table "v_detClientes" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "idInversionista" text
+  "nombre" text
+  "apellido1" text
+  "apellido2" text
+  "fecNacimiento" date
+  "telefono" text
+  "correo" text
+  "rfc_inversionista" text
+  "CURP" text
+  "razonsocial_inversionista" text
+  "personalidad_inversionista" text
+  "NomComercial" text
+  "tipoCliente" text
+  "inversionista" boolean
+  "arrendatario" boolean
+  "ticket" boolean
+  "pruebas" boolean
+  "idEmpresa" text
+  "razonsocial_empresa" text
+  "rfc_empresa" text
+  "correo_empresa" text
+  "web" text
+  "giro" text
+  "regimen" bigint
+  "usoCFDI" text
+  "idContpac" text
+  "personalidad_empresa" smallint
+}
+
+Table "v_disponibilidad" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "idNave" text
+  "idParque" text
+  "nomParque" text
+  "idPropiedad" text
+  "idInversionista" text
+  "nombre" text
+  "numNave" integer
+  "numNaveNAME" text
+  "situacion" text
+  "lote" integer
+  "mza" integer
+  "terreno" "double precision"
+  "construccion" "double precision"
+}
+
+Table "v_fideicomiso" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "idfide" text
+  "idPropiedad" text
+  "noAdhesion" text
+  "PM" text
+  "Medio" text
+  "Apartado" "double precision"
+  "rendimiento" real
+  "comentarios" text
+  "uid" uuid
+  "idInversionista" text
+  "nomDescriptivo" text
+  "bloque" text
+  "razonsocial" text
+  "monto" "double precision"
+  "cantpagos" integer
+  "fecha" date
+}
+
+Table "v_leads_completo" [note: 'VISTA MATERIALIZADA de solo lectura. RLS: NO habilitado.'] {
+  "lead_id" uuid
+  "nombreLead" text
+  "telefono" text
+  "correo" text
+  "lead_status" boolean
+  "fecha_creacion" timestamp
+  "valor" "double precision"
+  "responsable_comercial" text
+  "etapa" text
+  "origen" text
+  "tipo_cliente" text
+  "tipo_operacion" text
+  "tipo_venta" text
+
+  indexes {
+    "etapa" [name: 'idx_leads_completo_etapa']
+    "fecha_creacion" [name: 'idx_leads_completo_fecha']
+    "lead_id" [name: 'idx_leads_completo_lead_id', unique]
+    "origen" [name: 'idx_leads_completo_origen']
+    "responsable_comercial" [name: 'idx_leads_completo_responsable']
+    "tipo_cliente" [name: 'idx_leads_completo_tipo_cliente']
+  }
+}
+
+Table "v_montoTotalAnual" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "year" numeric
+  "monto" "double precision"
+  "pdpActivo" boolean
+}
+
+Table "v_naves" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "idInversionista" text
+  "razonsocial" text
+  "idArrendador" text
+  "nomDescriptivo" text
+  "nomParque" text
+  "tienePdp" boolean
+  "pdpActivo" boolean
+  "idUser" text
+  "fc" timestamp
+  "status" boolean
+  "idNave" text
+  "idParque" text
+  "situacion" text
+  "lote" integer
+  "mza" integer
+  "terreno" "double precision"
+  "construccion" "double precision"
+  "precio" "double precision"
+  "fecEntrega" date
+  "numNave" integer
+  "fum" timestamp
+  "fumUser" text
+  "numNaveNAME" text
+}
+
+Table "v_pagos" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "idPdpDet" text
+  "idPdp" text
+  "numPago" integer
+  "fecha" date
+  "mes" numeric
+  "anio" numeric
+  "monto" "double precision"
+  "montototal" "double precision"
+  "idPropiedad" text
+  "nomParque" text
+  "idNave" text
+  "idInversionista" text
+  "pagos_terreno" "double precision"
+  "pagos_construccion" "double precision"
+  "pagos_ticket" "double precision"
+  "descuentos" "double precision"
+  "pagos" "double precision"
+  "balance" "double precision"
+  "pagos_acumulados" "double precision"
+  "porcentaje_avance" numeric
+  "tipoPago" text
+  "fecha_pagos" date
+  "razonsocial" text
+  "pdpActivo" boolean
+  "nomDescriptivo" text
+  "ultimoPago" boolean
+}
+
+Table "v_pagosTotalAnual" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "year" numeric
+  "pagos" "double precision"
+}
+
+Table "v_pagostotalanual" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "year" numeric
+  "pagos" "double precision"
+}
+
+Table "v_pdpdetalle" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "anio" numeric
+  "mes" numeric
+  "fecha" date
+  "pago_fecha" date
+  "idPdp" text
+  "idPdpDet" text
+  "idInversionista" text
+  "esTicket" boolean
+  "idParque" text
+  "nomParque" text
+  "idNave" text
+  "idPropiedad" text
+  "numPago" integer
+  "tipoPago" text
+  "razonsocial" text
+  "nompropiedad" text
+  "pdpactivo" boolean
+  "montoTotal" "double precision"
+  "suma_monto" "double precision"
+  "construccion" "double precision"
+  "terreno" "double precision"
+  "ticket" "double precision"
+  "suma_pago_monto" "double precision"
+  "balance" "double precision"
+  "avance" numeric
+  "pago_vencido" boolean
+  "dias_vencimiento" integer
+  "pdpActivo" boolean
+}
+
+Table "v_pdpdetalle2" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "anio" numeric
+  "mes" numeric
+  "fecha" date
+  "pago_fecha" date
+  "idPdp" text
+  "idPdpDet" text
+  "idInversionista" text
+  "esTicket" boolean
+  "idParque" text
+  "nomParque" text
+  "idNave" text
+  "idPropiedad" text
+  "numPago" integer
+  "tipoPago" text
+  "razonsocial" text
+  "nompropiedad" text
+  "pdpactivo" boolean
+  "montoTotal" "double precision"
+  "suma_monto" "double precision"
+  "construccion" "double precision"
+  "terreno" "double precision"
+  "ticket" "double precision"
+  "suma_pago_monto" "double precision"
+  "balance" "double precision"
+  "avance" numeric
+  "pago_vencido" boolean
+  "dias_vencimiento" integer
+}
+
+Table "v_pdpdetalle_old" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "anio" numeric
+  "mes" numeric
+  "fecha" date
+  "pago_fecha" date
+  "idPdp" text
+  "idInversionista" text
+  "idNave" text
+  "idPropiedad" text
+  "numPago" integer
+  "tipoPago" text
+  "razonsocial" text
+  "nompropiedad" text
+  "pdpactivo" boolean
+  "suma_monto" "double precision"
+  "construccion" "double precision"
+  "terreno" "double precision"
+  "ticket" "double precision"
+  "suma_pago_monto" "double precision"
+  "balance" "double precision"
+  "pago_vencido" boolean
+  "dias_vencimiento" integer
+}
+
+Table "v_pdpdetalletotales_2" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "mes" numeric
+  "anio" numeric
+  "suma_monto" "double precision"
+  "tereno" "double precision"
+  "construccion" "double precision"
+}
+
+Table "v_propiedades" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "idPropiedad" text
+  "idInversionista" text
+  "nominversionista" text
+  "idNave" text
+  "numnave" integer
+  "situacion" text
+  "lote" integer
+  "mza" integer
+  "terreno" "double precision"
+  "construccion" "double precision"
+  "idParque" text
+  "nomparque" text
+  "nomDescriptivo" text
+  "esTicket" boolean
+  "idPdp" text
+  "tienenPdp" boolean
+  "pdpActivo" boolean
+  "tieneRgPdp" boolean
+  "tieneRaPdp" boolean
+  "rgPdpActivo" boolean
+  "raPdpActivo" boolean
+  "totalpdp" "double precision"
+  "totalpagos" "double precision"
+  "avance_porcentaje" numeric
+  "arreTienePdp" boolean
+  "arreFecIni" date
+  "arrePlazo" smallint
+  "arreFecFin" date
+  "arreConstruccionM2" real
+  "arrendador" text
+  "arreVigente" boolean
+}
+
+Table "v_propiedadesfide" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "fc" timestamp
+  "idUser" text
+  "idPropiedad" text
+  "idInversionista" text
+  "nominversionista" text
+  "idNave" text
+  "numnave" integer
+  "situacion" text
+  "lote" integer
+  "mza" integer
+  "terreno" "double precision"
+  "construccion" "double precision"
+  "idParque" text
+  "nomparque" text
+  "nomDescriptivo" text
+  "idPdp" text
+  "tienenPdp" boolean
+  "pdpActivo" boolean
+  "tieneRgPdp" boolean
+  "tieneRaPdp" boolean
+  "rgPdpActivo" boolean
+  "raPdpActivo" boolean
+  "esTicket" boolean
+  "totalpdp" "double precision"
+  "totalpagos" "double precision"
+  "avance_porcentaje" numeric
+}
+
+Table "v_rentasAdministradas" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "uidr" text
+  "idPropiedad" text
+  "rentaActiva" boolean
+  "precioM2" real
+  "fechaInicio" date
+  "fechaFin" date
+  "duracionRenta" integer
+  "comision" real
+  "idRAdet" text
+  "uid" text
+  "fc" timestamp
+  "status" boolean
+  "idRtaA" text
+  "numPago" integer
+  "fecha" date
+  "subtotal" "double precision"
+  "statusPago" boolean
+  "razonRetencion" text
+  "compCFDI" text
+  "compTransf" text
+  "mes" numeric
+  "nomDescriptivo" text
+  "construccion" "double precision"
+  "idInversionista" text
+  "razonsocial" text
+  "monto" "double precision"
+  "comentarios" text
+  "subtotalFactura" "double precision"
+  "subtotalComprobante" "double precision"
+  "concepto" text
+  "sumatoriaMeses" "double precision"
+  "sumatoriaPagos" "double precision"
+  "balance" "double precision"
+  "balanceMes" "double precision"
+  "comentariosPago" text
+  "fechaPago" date
+  "comentariosFactura" text
+  "fechaFactura" date
+  "nombreCompleto" text
+  "sumaTotalSubtotal" "double precision"
+  "yearExtraido" numeric
+  "totalMontoPropiedad" "double precision"
+  "totalPagoPropiedad" "double precision"
+  "balancePropiedad" "double precision"
+  "totalMontoFiltrado" "double precision"
+  "totalPagoFiltrado" "double precision"
+  "balanceFiltrado" "double precision"
+}
+
+Table "v_rentasCombinadas" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "uidr" text
+  "idPropiedad" text
+  "rentaActiva" boolean
+  "precioM2" "double precision"
+  "fechaInicio" date
+  "fechaFin" date
+  "duracionRenta" integer
+  "uid" text
+  "fc" timestamp
+  "status" boolean
+  "numPago" integer
+  "fecha" date
+  "monto" "double precision"
+  "statusPago" boolean
+  "razonRetencion" text
+  "compCFDI" text
+  "compTransf" text
+  "mes" numeric
+  "nomDescriptivo" text
+  "construccion" "double precision"
+  "idInversionista" text
+  "razonsocial" text
+  "comentarios" text
+  "subtotalFactura" "double precision"
+  "subtotalComprobante" "double precision"
+  "concepto" text
+  "sumatoriaMeses" "double precision"
+  "sumatoriaPagos" "double precision"
+  "balance" "double precision"
+  "balanceMes" "double precision"
+  "comentariosPago" text
+  "fechaPago" date
+  "comentariosFactura" text
+  "fechaFactura" timestamp
+  "nombreCompleto" text
+  "sumaTotalSubtotal" "double precision"
+  "yearExtraido" numeric
+  "totalMontoPropiedad" "double precision"
+  "totalPagoPropiedad" "double precision"
+  "balancePropiedad" "double precision"
+  "totalMontoFiltrado" "double precision"
+  "totalPagoFiltrado" "double precision"
+  "balanceFiltrado" "double precision"
+  "tipo_renta" text
+  "comision" real
+  "tasaIVA" "double precision"
+  "estadoRenta" integer
+  "idRAdet" text
+  "idRtaA" text
+  "idRGdet" text
+  "idRtaG" text
+  "uuidCFDI" text
+}
+
+Table "v_rentasGarantizadas" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "uidr" text
+  "idPropiedad" text
+  "rentaActiva" boolean
+  "precioM2" "double precision"
+  "tasaIVA" "double precision"
+  "fechaInicio" date
+  "duracionRenta" integer
+  "estadoRenta" integer
+  "idRGdet" text
+  "uid" text
+  "fc" timestamp
+  "status" boolean
+  "idRtaG" text
+  "numPago" integer
+  "fecha" date
+  "monto" "double precision"
+  "statusPago" boolean
+  "razonRetencion" text
+  "compCFDI" text
+  "compTransf" text
+  "mes" numeric
+  "nomDescriptivo" text
+  "construccion" "double precision"
+  "fechaFin" date
+  "observaciones" text
+  "idInversionista" text
+  "razonsocial" text
+  "subtotal" "double precision"
+  "comentarios" text
+  "subtotalFactura" "double precision"
+  "subtotalComprobante" "double precision"
+  "concepto" text
+  "sumatoriaMeses" "double precision"
+  "sumatoriaPagos" "double precision"
+  "balance" "double precision"
+  "balanceMes" "double precision"
+  "comentariosPago" text
+  "fechaPago" date
+  "comentariosFactura" text
+  "fechaFactura" timestamp
+  "nombreCompleto" text
+  "sumaTotalSubtotal" "double precision"
+  "yearExtraido" numeric
+  "totalMontoPropiedad" "double precision"
+  "totalPagoPropiedad" "double precision"
+  "balancePropiedad" "double precision"
+  "totalMontoFiltrado" "double precision"
+  "totalPagoFiltrado" "double precision"
+  "balanceFiltrado" "double precision"
+}
+
+Table "v_rentascombinadas" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "uidr" text
+  "idPropiedad" text
+  "rentaActiva" boolean
+  "precioM2" "double precision"
+  "fechaInicio" date
+  "fechaFin" date
+  "duracionRenta" integer
+  "uid" text
+  "fc" timestamp
+  "status" boolean
+  "numPago" integer
+  "fecha" date
+  "monto" "double precision"
+  "statusPago" boolean
+  "razonRetencion" text
+  "compCFDI" text
+  "compTransf" text
+  "mes" numeric
+  "nomDescriptivo" text
+  "construccion" "double precision"
+  "idInversionista" text
+  "razonsocial" text
+  "comentarios" text
+  "subtotalFactura" "double precision"
+  "subtotalComprobante" "double precision"
+  "concepto" text
+  "sumatoriaMeses" "double precision"
+  "sumatoriaPagos" "double precision"
+  "balance" "double precision"
+  "balanceMes" "double precision"
+  "comentariosPago" text
+  "fechaPago" date
+  "comentariosFactura" text
+  "fechaFactura" timestamp
+  "nombreCompleto" text
+  "sumaTotalSubtotal" "double precision"
+  "yearExtraido" numeric
+  "totalMontoPropiedad" "double precision"
+  "totalPagoPropiedad" "double precision"
+  "balancePropiedad" "double precision"
+  "totalMontoFiltrado" "double precision"
+  "totalPagoFiltrado" "double precision"
+  "balanceFiltrado" "double precision"
+  "tipo_renta" text
+  "comision" numeric
+  "tasaIVA" "double precision"
+  "estadoRenta" integer
+  "idRAdet" text
+  "idRtaA" text
+  "idRGdet" text
+  "idRtaG" text
+  "uuidCFDI" text
+}
+
+Table "v_rentascombinadas_respaldo" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "uidr" text
+  "idPropiedad" text
+  "rentaActiva" boolean
+  "precioM2" "double precision"
+  "fechaInicio" date
+  "fechaFin" date
+  "duracionRenta" integer
+  "uid" text
+  "fc" timestamp
+  "status" boolean
+  "numPago" integer
+  "fecha" date
+  "monto" "double precision"
+  "statusPago" boolean
+  "razonRetencion" text
+  "compCFDI" text
+  "compTransf" text
+  "mes" numeric
+  "nomDescriptivo" text
+  "construccion" "double precision"
+  "idInversionista" text
+  "razonsocial" text
+  "comentarios" text
+  "subtotalFactura" "double precision"
+  "subtotalComprobante" "double precision"
+  "concepto" text
+  "sumatoriaMeses" "double precision"
+  "sumatoriaPagos" "double precision"
+  "balance" "double precision"
+  "balanceMes" "double precision"
+  "comentariosPago" text
+  "fechaPago" date
+  "comentariosFactura" text
+  "fechaFactura" timestamp
+  "nombreCompleto" text
+  "sumaTotalSubtotal" "double precision"
+  "yearExtraido" numeric
+  "totalMontoPropiedad" "double precision"
+  "totalPagoPropiedad" "double precision"
+  "balancePropiedad" "double precision"
+  "totalMontoFiltrado" "double precision"
+  "totalPagoFiltrado" "double precision"
+  "balanceFiltrado" "double precision"
+  "tipo_renta" text
+  "comision" real
+  "tasaIVA" "double precision"
+  "estadoRenta" integer
+  "idRAdet" text
+  "idRtaA" text
+  "idRGdet" text
+  "idRtaG" text
+}
+
+Table "v_resumenPresupuesto" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "idCategoria" text
+  "presupuestable" boolean
+  "status" boolean
+  "presupuesto_acumulado" "double precision"
+  "presupuesto_total_anual" "double precision"
+  "subtotal_gastado" "double precision"
+  "subtotal_comprometido" "double precision"
+  "total_gastado_comprometido" "double precision"
+  "dentro_presupuesto" boolean
+  "avance_total" "double precision"
+  "avance_acumulado" "double precision"
+  "avance_comprometido" "double precision"
+  "avance_vs_anual" "double precision"
+  "disponible_acumulado" "double precision"
+  "disponible_real" "double precision"
+  "disponible_anual" "double precision"
+  "transacciones_autorizadas" bigint
+  "transacciones_comprometidas" bigint
+  "promedio_mensual_gastado" "double precision"
+  "proyeccion_gasto_anual" "double precision"
+  "estado_acumulado" text
+  "estado_vs_anual" text
+  "estado_comprometido" text
+  "meses_restantes" numeric
+  "presupuesto_mensual_restante" "double precision"
+  "tipo_categoria" text
+}
+
+Table "v_resumenPresupuesto_backup_20250820" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "idCategoria" text
+  "presupuesto" "double precision"
+  "subtotal" "double precision"
+  "avance" "double precision"
+}
+
+Table "v_resumenpresupuesto" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "idCategoria" text
+  "presupuestable" boolean
+  "status" boolean
+  "presupuesto_acumulado" "double precision"
+  "presupuesto_total_anual" "double precision"
+  "subtotal_gastado" "double precision"
+  "subtotal_comprometido" "double precision"
+  "total_gastado_comprometido" "double precision"
+  "dentro_presupuesto" boolean
+  "avance_total" "double precision"
+  "avance_acumulado" "double precision"
+  "avance_comprometido" "double precision"
+  "avance_vs_anual" "double precision"
+  "disponible_acumulado" "double precision"
+  "disponible_real" "double precision"
+  "disponible_anual" "double precision"
+  "transacciones_autorizadas" bigint
+  "transacciones_comprometidas" bigint
+  "promedio_mensual_gastado" "double precision"
+  "proyeccion_gasto_anual" "double precision"
+  "estado_acumulado" text
+  "estado_vs_anual" text
+  "estado_comprometido" text
+  "meses_restantes" numeric
+  "presupuesto_mensual_restante" "double precision"
+  "tipo_categoria" text
+}
+
+Table "v_sumMontosTotalesPagos" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "idPropiedad" text
+  "pagos_terreno" "double precision"
+  "construccion" "double precision"
+  "ticket" "double precision"
+  "pagos" "double precision"
+}
+
+Table "v_sumMontosTotalesPdpDet" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "idPdp" text
+  "idPropiedad" text
+  "idNave" text
+  "idInversionista" text
+  "idVendedor" text
+  "monto" "double precision"
+  "monto_completo" "double precision"
+  "cantpagos" integer
+  "montos_son_iguales" boolean
+  "diferencia_monto" numeric
+  "pdpActivo" boolean
+  "nomDescriptivo" text
+  "razonsocial" text
+}
+
+Table "v_totalanual" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "year" numeric
+  "pagos" "double precision"
+}
+
+Table "v_totales" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "idPdp" text
+  "idPropiedad" text
+  "idNave" text
+  "idInversionista" text
+  "idVendedor" text
+  "monto" "double precision"
+  "monto_completo" "double precision"
+  "montos_son_iguales" boolean
+  "diferencia_monto" numeric
+  "pdpActivo" boolean
+  "nomDescriptivo" text
+  "razonsocial" text
+  "pagos_terreno" "double precision"
+  "construccion" "double precision"
+  "ticket" "double precision"
+  "pagos" "double precision"
+  "balance" "double precision"
+}
+
+Table "versiones" [note: 'RLS: habilitado.'] {
+  "id" bigint [pk]
+  "fc" timestamp [not null, default: `now()`]
+  "status" boolean [default: true]
+  "version" text
+  "actualizaciones" text
+}
+
+Table "vista_pdpdetalle" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "mes" numeric
+  "anio" numeric
+  "fecha" date
+  "pago_fecha" date
+  "validado_fecha" date
+  "idPdp" text
+  "idInversionista" text
+  "idNave" text
+  "idPropiedad" text
+  "numPago" integer
+  "razonsocial" text
+  "nompropiedad" text
+  "pdpactivo" boolean
+  "suma_monto" "double precision"
+  "suma_pago_monto" "double precision"
+  "suma_validado_monto" "double precision"
+  "balance" "double precision"
+}
+
+Table "zv_pagosSumAñoMesMonto" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "anio" numeric
+  "mes" numeric
+  "terreno" "double precision"
+  "construccion" "double precision"
+  "ticket" "double precision"
+  "TotalPagos" "double precision"
+  "pdpActivo" boolean
+  "id" text
+}
+
+Table "zv_pagosSumAñoMesMonto_Diario" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "idPdpDet" text
+  "anio" numeric
+  "mes" numeric
+  "pago_fecha" date
+  "terreno" "double precision"
+  "construccion" "double precision"
+  "ticket" "double precision"
+  "suma_pago_monto" "double precision"
+  "pdpActivo" boolean
+  "id" text
+}
+
+Table "zv_pdpDetalleSumAñoMesMonto" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "anio" numeric
+  "mes" numeric
+  "suma_monto" "double precision"
+  "pdpActivo" boolean
+  "id" text
+}
+
+Table "zv_pdpDetalleSumAñoMesMonto_Diario" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "anio" numeric
+  "mes" numeric
+  "fecha" date
+  "idPdp" text
+  "idPdpDet" text
+  "idInversionista" text
+  "idNave" text
+  "idPropiedad" text
+  "numPago" integer
+  "tipoPago" text
+  "razonsocial" text
+  "nompropiedad" text
+  "suma_monto" "double precision"
+  "pdpActivo" boolean
+  "id" text
+}
+
+Ref: "PresCategorias"."UAP" > "catUsers"."uid"
+Ref: "PresCategorias"."uidResponsable" > "catUsers"."uid"
+Ref: "PresDetalle"."idCategoria" > "PresCategorias"."idCategoria" [delete: restrict]
+Ref: "PresDetalle"."idPresupuesto" > "Presupuestos"."idPresupuesto" [delete: restrict]
+Ref: "PresDetalle"."uidc" > "catUsers"."uid" [delete: restrict]
+Ref: "PresDetalle"."uidm" > "catUsers"."uid"
+Ref: "Presupuestos"."uidr" > "catUsers"."uid" [delete: restrict]
+Ref: "activity_history"."lead_id" > "leads"."id" [delete: cascade]
+Ref: "activity_history"."uidr" > "catUsers"."uid"
+Ref: "agenda"."user_ref" > "catUsers"."uid"
+Ref: "arreConceptos"."idArrePdp" > "arrePdp"."idArrePdp" [delete: cascade]
+Ref: "arrePdp"."idArrendador" > "inversionista"."idInversionista"
+Ref: "arrePdp"."idContratoDoc" > "inversionista_docs"."idDocumento"
+Ref: "arrePdp"."idNavArrend" > "arrenPropiedades"."idNavArrend" [delete: cascade]
+Ref: "arrePdp"."uid" > "catUsers"."uid"
+Ref: "arrePdpDetalle"."idArrePdp" > "arrePdp"."idArrePdp" [delete: cascade]
+Ref: "arrePdpDetalle"."tipoOperacion" > "catTipoOperacion"."id"
+Ref: "arrePdpDetalle"."uidc" > "catUsers"."uid"
+Ref: "arrePdp_duplicate"."idArrendador" > "inversionista"."idInversionista"
+Ref: "arrePdp_duplicate"."idNavArrend" > "arrenPropiedades"."idNavArrend" [delete: cascade]
+Ref: "arrePdp_duplicate"."uid" > "catUsers"."uid"
+Ref: "arre_traspasos_deposito"."idArrendador" > "inversionista"."idInversionista" [delete: restrict]
+Ref: "arre_traspasos_deposito"."idArrePdpDestino" > "arrePdp"."idArrePdp" [delete: restrict]
+Ref: "arre_traspasos_deposito"."idArrePdpOrigen" > "arrePdp"."idArrePdp" [delete: restrict]
+Ref: "arre_traspasos_deposito"."idDetDestino" > "arrePdpDetalle"."idArrePdpDet" [delete: restrict]
+Ref: "arre_traspasos_deposito"."idDetOrigen" > "arrePdpDetalle"."idArrePdpDet" [delete: restrict]
+Ref: "arre_traspasos_deposito"."revertidoPor" > "catUsers"."uid"
+Ref: "arre_traspasos_deposito"."uid" > "catUsers"."uid"
+Ref: "arrenPropiedades"."idArrendador" > "inversionista"."idInversionista"
+Ref: "arrenPropiedades"."idNave" > "naves"."idNave"
+Ref: "arrenPropiedades"."idParque" > "parques"."idParque"
+Ref: "catAsesoresInm"."idInmobiliaria" > "catInmobiliarias"."idInmobiliaria"
+Ref: "catAsesoresInm"."uidr" > "catUsers"."uid"
+Ref: "catEmpresas"."regimen" > "catRegimenFiscal"."clave"
+Ref: "catEmpresas"."usoCFDI" > "catUsoCFDI"."clave"
+Ref: "catInmobiliarias"."uidRC" > "catUsers"."uid"
+Ref: "catInmobiliarias"."uidr" > "catUsers"."uid" [delete: restrict]
+Ref: "catProveedores"."claveRegimen" > "catRegimenFiscal"."clave"
+Ref: "catProveedores_docs"."idProveedor" > "catProveedores"."idProveedor" [delete: cascade]
+Ref: "catUsers"."idPerfil" > "perfil"."nivel"
+Ref: "comprobantesPago"."idCxp" > "cxp"."idCxp"
+Ref: "correo_adjuntos"."idMensaje" > "correo_mensajes"."id" [delete: cascade]
+Ref: "correo_mensajes"."idCuenta" > "correo_cuentas"."id" [delete: cascade]
+Ref: "crm_Etapas"."uidr" > "catUsers"."uid"
+Ref: "crm_campania"."uidc" > "catUsers"."uid"
+Ref: "crm_historial_etapas"."idEtapaAnt" > "crm_Etapas"."id"
+Ref: "crm_historial_etapas"."idEtapaNva" > "crm_Etapas"."id"
+Ref: "crm_historial_etapas"."idLead" > "leads"."id" [delete: cascade]
+Ref: "crm_historial_etapas"."uidr" > "catUsers"."uid"
+Ref: "crm_lead_naves"."idLead" > "leads"."id" [delete: cascade]
+Ref: "crm_lead_naves"."uidr" > "catUsers"."uid"
+Ref: "crm_reporte_permisos"."reporte_id" > "crm_reports"."id" [delete: cascade]
+Ref: "crm_reporte_permisos"."usuario_id" > "catUsers"."uid" [delete: cascade]
+Ref: "crm_reports"."creado_por" > "catUsers"."uid" [delete: set null]
+Ref: "crm_responsableComercial"."uid" > "catUsers"."uid" [delete: restrict]
+Ref: "crm_tipoVenta"."idTipoOperacion" > "crm_tipoOperaciones"."id" [delete: restrict]
+Ref: "crm_widgets"."reporte_id" > "crm_reports"."id" [delete: cascade]
+Ref: "cxp"."autorizo" > "catUsers"."uid"
+Ref: "cxp"."idCxpPPD" > "cxp_ppd"."idCxpPPD" [delete: cascade]
+Ref: "cxp"."uidr" > "catUsers"."uid"
+Ref: "cxpComentarios"."idCxP" > "cxp"."idCxp" [delete: cascade]
+Ref: "cxp_ppd"."idProveedor" > "catProveedores"."idProveedor"
+Ref: "cxp_ppd"."uidr" > "catUsers"."uid"
+Ref: "email_attachments"."email_id" > "emails"."id" [delete: cascade]
+Ref: "fideCondiciones"."idFide" > "fideicomiso"."idFide" [delete: restrict]
+Ref: "fideCondiciones"."idPropiedad" > "propiedades"."idPropiedad" [delete: cascade]
+Ref: "fideCondiciones"."uid" > "catUsers"."uid"
+Ref: "fideContaHistorial"."registro_id" > "fideContabilidad"."id"
+Ref: "fideMesDispersion"."idFide" > "fideicomiso"."idFide" [delete: cascade]
+Ref: "fideMesDispersion"."uidr" > "catUsers"."uid"
+Ref: "fidePdpDispersion"."idFideCond" > "fideCondiciones"."idfideCond" [delete: cascade]
+Ref: "fideicomiso"."uidr" > "catUsers"."uid"
+Ref: "iaConversaciones"."session_id" > "iaSesiones"."uuid"
+Ref: "incidentes"."idCuenta" > "correo_cuentas"."id" [delete: cascade]
+Ref: "incidentes_seguimientos"."idIncidente" > "incidentes"."id" [delete: cascade]
+Ref: "inversionista"."idUser" > "catUsers"."uid"
+Ref: "inversionista_docs"."idInversionista" > "inversionista"."idInversionista"
+Ref: "kvaDevoluciones"."idKvas" > "kvasAsignados"."idKvas" [delete: restrict]
+Ref: "kvaNaveDocs"."idNave" > "naves"."idNave"
+Ref: "kvaPlantillaVersiones"."idPlantilla" > "kvaPlantillas"."idPlantilla" [delete: restrict]
+Ref: "kvasAsignados"."idNave" > "naves"."idNave"
+Ref: "kvasAsignados"."idParque" > "parques"."idParque" [delete: restrict]
+Ref: "kvasAsignados"."uidr" > "catUsers"."uid"
+Ref: "leads"."idAsesorInm" > "catAsesoresInm"."id" [delete: restrict]
+Ref: "leads"."idCampania" > "crm_campania"."id"
+Ref: "leads"."idEtapa" > "crm_Etapas"."id" [delete: restrict]
+Ref: "leads"."idInmobiliaria" > "catInmobiliarias"."idInmobiliaria" [delete: restrict]
+Ref: "leads"."idOrigen" > "crm_Origen"."id"
+Ref: "leads"."idTipoCliente" > "crm_tipoCliente"."id"
+Ref: "leads"."idTipoOperacion" > "crm_tipoOperaciones"."id"
+Ref: "leads"."idTipoVenta" > "crm_tipoVenta"."id"
+Ref: "leads"."uidRC" > "catUsers"."uid"
+Ref: "leads"."uidr" > "catUsers"."uid"
+Ref: "leads_duplicate"."idAsesorInm" > "catAsesoresInm"."id" [delete: restrict]
+Ref: "leads_duplicate"."idEtapa" > "crm_Etapas"."id" [delete: restrict]
+Ref: "leads_duplicate"."idInmobiliaria" > "catInmobiliarias"."idInmobiliaria" [delete: restrict]
+Ref: "leads_duplicate"."idOrigen" > "crm_Origen"."id"
+Ref: "leads_duplicate"."idTipoCliente" > "crm_tipoCliente"."id"
+Ref: "leads_duplicate"."idTipoOperacion" > "crm_tipoOperaciones"."id"
+Ref: "leads_duplicate"."idTipoVenta" > "crm_tipoVenta"."id"
+Ref: "leads_duplicate"."uidRC" > "catUsers"."uid"
+Ref: "leads_duplicate"."uidr" > "catUsers"."uid"
+Ref: "leads_porAprobar"."idAsesorInm" > "catAsesoresInm"."id" [delete: restrict]
+Ref: "leads_porAprobar"."idEtapa" > "crm_Etapas"."id"
+Ref: "leads_porAprobar"."idInmobiliaria" > "catInmobiliarias"."idInmobiliaria" [delete: restrict]
+Ref: "leads_porAprobar"."idOrigen" > "crm_Origen"."id"
+Ref: "leads_porAprobar"."idTipoCliente" > "crm_tipoCliente"."id"
+Ref: "leads_porAprobar"."idTipoOperacion" > "crm_tipoOperaciones"."id"
+Ref: "leads_porAprobar"."idTipoVenta" > "crm_tipoVenta"."id"
+Ref: "leads_porAprobar"."uid_autorizador" > "catUsers"."uid"
+Ref: "leads_porAprobar"."uidr" > "catUsers"."uid"
+Ref: "naves"."idParque" > "parques"."idParque" [delete: cascade]
+Ref: "pagos"."idPdpDet" > "pdpDetalle"."idPdpDet"
+Ref: "pagos"."idPdp" > "pdp"."idPdp"
+Ref: "pagos"."idPropiedad" > "propiedades"."idPropiedad" [delete: restrict]
+Ref: "parques"."idAcometida" > "kvaAcometidas"."idAcometida"
+Ref: "pdp"."idPropiedad" > "propiedades"."idPropiedad" [delete: cascade]
+Ref: "pdpDetalle"."idPdp" > "pdp"."idPdp" [delete: cascade]
+Ref: "pdpDetalle"."idPropiedad" > "propiedades"."idPropiedad" [delete: cascade]
+Ref: "propiedades"."idInversionista" > "inversionista"."idInversionista"
+Ref: "proveedoresDocsCFDI"."idCxp" > "cxp"."idCxp"
+Ref: "raPdp"."idPropiedad" > "propiedades"."idPropiedad"
+Ref: "raPdpDetalle"."idRtaA" > "raPdp"."idRtaA" [delete: cascade]
+Ref: "rgPdp"."estadoRenta" > "catEstadosRG"."id"
+Ref: "rgPdp"."idPropiedad" > "propiedades"."idPropiedad" [delete: cascade]
+Ref: "rgPdpDetalle"."idRtaG" > "rgPdp"."idRtaG" [delete: cascade]
+Ref: "segDetallesPlantilla"."idPlantilla" > "segPlantillasPermisos"."idPlantilla" [delete: cascade]
+Ref: "segModulosUsuarios"."uid" > "catUsers"."uid"
+Ref: "segPlantillasPermisos"."uidCreador" > "catUsers"."uid"
+Ref: "segPlantillasPermisos"."uidModificador" > "catUsers"."uid"
+Ref: "soporte_seguimiento"."incidencia" > "soportes"."insidencia" [delete: restrict]
+Ref: "soporte_seguimiento"."uidc" > "catUsers"."uid"
+Ref: "tareas_Notas"."idTarea" > "tareas"."id" [delete: cascade]
+Ref: "v2_soporte_mensajes"."session_id" > "v2_soporte_sesiones"."uuid" [delete: cascade]
+Ref: "v2_soporte_tickets"."session_id" > "v2_soporte_sesiones"."uuid" [delete: set null]
+
+// Clientes (padrón): Padrón único de personas y empresas: la tabla inversionista es la base de propietarios, arrendatarios, tickets y usuarios finales (se distinguen por banderas). Incluye sus documentos, razones sociales (catEmpresas), inmobiliarias y asesores.
+TableGroup clientes [color: #1d4ed8] {
+  "catAsesoresInm"
+  "catEmpresas"
+  "catInmobiliarias"
+  "inversionista"
+  "inversionista_docs"
+  "v_detClientes"
+}
+
+// Arrendatarios (rentas y cobranza): Arrendamiento de naves: propiedades arrendadas (arrenPropiedades), planes de renta (arrePdp) con su corrida mensual (arrePdpDetalle), conceptos, pagos aplicados (arre_pagos), traspasos de depósito de garantía, bitácora de incrementos por INPC y responsables de parque. movbancarios guarda los depósitos bancarios que se aplican a las rentas (CxP también lo usa para conciliar).
+TableGroup arrendatarios [color: #0e7490] {
+  "arreConceptos"
+  "arrePdp"
+  "arrePdpDetalle"
+  "arre_ContratosDosMeses"
+  "arre_incrementos"
+  "arre_ordenante"
+  "arre_pagos"
+  "arre_traspasos_deposito"
+  "arrenPropiedades"
+  "movbancarios"
+  "parque_responsables"
+  "v_ContratosTresMeses"
+  "v_arreContratosUnMes"
+  "v_arreNavConPdp"
+  "v_arrecontratosproximos"
+  "v_arrenPdpMes"
+  "v_arrenPdpMesTotales"
+  "v_arrendadasNaves"
+  "v_arrepdpdet_totales"
+}
+
+// Notas (chat reutilizable): Notas y chat por entidad reutilizables en cualquier pantalla; la primera pantalla que las usa es Planes de renta (panel Notas del plan). Incluye los avisos automáticos de MontseAI.
+TableGroup notas [color: #0d9488] {
+  "notasEntidad"
+}
+
+// Inversionistas / Propietarios (Ventas): Venta de naves: propiedades (vínculo nave-inversionista dueño), plan de pagos de compra (pdp, pdpDetalle) y pagos reales (pagos), más las rentas garantizadas (rg*) y administradas (ra*) y los comentarios de los planes. Concentra casi todas las vistas de estado de cuenta, totales y rentas.
+TableGroup ventas [color: #16a34a] {
+  "comentarios"
+  "pagos"
+  "pdp"
+  "pdpDetalle"
+  "propiedades"
+  "raConceptos"
+  "raPdp"
+  "raPdpDetalle"
+  "rgConceptos"
+  "rgPdp"
+  "rgPdpDetalle"
+  "v_ResumenPagos"
+  "v_Totales_Anual_Mes"
+  "v_box_cumpl_pdp"
+  "v_comentarios"
+  "v_configPdpDet"
+  "v_montoTotalAnual"
+  "v_pagos"
+  "v_pagosTotalAnual"
+  "v_pagostotalanual"
+  "v_pdpdetalle"
+  "v_propiedades"
+  "v_rentasAdministradas"
+  "v_rentasCombinadas"
+  "v_rentasGarantizadas"
+  "v_rentascombinadas"
+  "v_sumMontosTotalesPagos"
+  "v_sumMontosTotalesPdpDet"
+  "v_totalanual"
+  "v_totales"
+  "zv_pagosSumAñoMesMonto"
+  "zv_pagosSumAñoMesMonto_Diario"
+  "zv_pdpDetalleSumAñoMesMonto"
+  "zv_pdpDetalleSumAñoMesMonto_Diario"
+}
+
+// Montse AI (asistente de Ventas): Asistente conversacional sobre los datos del ERP (Ventas > Reportes): sesiones (iaSesiones) y mensajes (iaConversaciones). Distinto del Agente de IA de Soporte (v2_soporte_*).
+TableGroup montse_ai [color: #7c3aed] {
+  "iaConversaciones"
+  "iaSesiones"
+}
+
+// Parques y naves: Catálogo físico: parques (con sus KVAs de media y baja tensión) y naves (situación, etiqueta visible numNaveNAME), más las vistas v_naves y v_disponibilidad que cruzan al dueño y al ocupante vigentes.
+TableGroup parques [color: #15803d] {
+  "naves"
+  "parques"
+  "v_disponibilidad"
+  "v_naves"
+}
+
+// KVAs (energía eléctrica): Administración de KVA por nave: acometidas CFE, asignaciones (vendidos/rentados), devoluciones con documento, expediente de documentos por nave y plantillas versionadas de documentos.
+TableGroup kvas [color: #ca8a04] {
+  "kvaAcometidas"
+  "kvaDevoluciones"
+  "kvaNaveDocs"
+  "kvaPlantillaVersiones"
+  "kvaPlantillas"
+  "kvasAsignados"
+}
+
+// Fideicomiso: Fideicomiso de inversión: cabecera (fideicomiso), condiciones de adhesión por propiedad (fideCondiciones), dispersiones planeadas (fidePdpDispersion) y calculadas (fideDispersiones), periodos, y la contabilidad (conceptos, historial y saldos de banco). Las aportaciones y los pagos salen de pagos/pdpDetalle (Ventas).
+TableGroup fideicomiso [color: #b45309] {
+  "fideCondiciones"
+  "fideContaConceptos"
+  "fideContaHistorial"
+  "fideContabilidad"
+  "fideDispersiones"
+  "fideMesDispersion"
+  "fidePdpDispersion"
+  "fideSaldosBanco"
+  "fide_periodos_dispersion"
+  "fideicomiso"
+  "v_fideicomiso"
+  "v_propiedadesfide"
+}
+
+// Cuentas por pagar (CxP): Solicitudes de pago a proveedores (cxp, cxp_ppd con pagos diferidos), comentarios, autorizaciones, proveedores y sus documentos, bancos, claves SAT, facturas, cuentas contables con presupuesto, fechas habilitadas y bitácoras de correos (avisos REP y recordatorios de aprobación).
+TableGroup cxp [color: #b91c1c] {
+  "PresCategorias"
+  "PresDetalle"
+  "Presupuestos"
+  "autorizaciones"
+  "catBancos"
+  "catClavesProdServ"
+  "catFacturas"
+  "catFacturasDocs"
+  "catProveedores"
+  "catProveedores_docs"
+  "comprobantesPago"
+  "cxp"
+  "cxpComentarios"
+  "cxp_fechas_habilitadas"
+  "cxp_ppd"
+  "facturasProveedor"
+  "lkr_cxp"
+  "mail_avisos_rep"
+  "mail_recordatorios_aprobacion"
+  "n8n_cxp_resumen"
+  "n8n_cxp_x_autorizar"
+  "proveedoresDocsCFDI"
+  "v_autorizaciones"
+  "v_resumenPresupuesto"
+  "v_resumenpresupuesto"
+}
+
+// Correo (buzón de facturas): Buzón IMAP/SMTP del ERP: cuentas, mensajes y adjuntos. Lo usan CxP (facturas) y Soporte a Inquilinos (cuenta designada).
+TableGroup correo [color: #0891b2] {
+  "correo_adjuntos"
+  "correo_cuentas"
+  "correo_mensajes"
+}
+
+// Soporte a Inquilinos: Incidentes que reportan los inquilinos por correo: un incidente por hilo, mapeo aprendido remitente a inquilino/nave y árbol de seguimientos (eventos automáticos y notas internas).
+TableGroup soporte_inquilinos [color: #db2777] {
+  "incidentes"
+  "incidentes_remitentes"
+  "incidentes_seguimientos"
+}
+
+// Agente de IA de Soporte: Asistente flotante de soporte: sesiones, mensajes (con los módulos de la KB usados) y tickets de escalación creados solo tras confirmación del usuario.
+TableGroup soporte_ia [color: #6d28d9] {
+  "v2_soporte_mensajes"
+  "v2_soporte_sesiones"
+  "v2_soporte_tickets"
+}
+
+// Usuarios y permisos: Usuarios de la app (catUsers, con su perfil), claves de permiso (segModulos), permisos por usuario (segModulosUsuarios), plantillas de permisos e invitaciones de registro. crm_responsableComercial es el responsable comercial que se asigna a un usuario.
+TableGroup usuarios_permisos [color: #334155] {
+  "catUsers"
+  "crm_responsableComercial"
+  "perfil"
+  "segDetallesPlantilla"
+  "segModulos"
+  "segModulosUsuarios"
+  "segPlantillasPermisos"
+  "v2_invitaciones"
+}
+
+// Configuración y parámetros: Configuración clave-valor de la plataforma (SPHConfiguraciones), parámetros de negocio (catParametros) y el índice INPC mensual (inpc) que alimenta los incrementos de renta y el landing.
+TableGroup configuracion [color: #475569] {
+  "SPHConfiguraciones"
+  "catParametros"
+  "inpc"
+}
+
+// Catálogos de referencia: Catálogos pequeños de referencia (régimen fiscal, uso de CFDI, giros comerciales, tipos de movimiento y de operación, estados RG) que el agente de consulta puede leer sin clave de módulo.
+TableGroup catalogos [color: #64748b] {
+  "catEstadosRG"
+  "catGirosComerciales"
+  "catRegimenFiscal"
+  "catTipoMovimientos"
+  "catTipoOperacion"
+  "catUsoCFDI"
+}
+
+// Auditoría: Bitácora de cambios con diff antes/después y actor tomado del JWT (auditoria, llenada por triggers) y la bitácora vieja de v1 (actividad), conservada mientras v1 viva.
+TableGroup auditoria [color: #9a3412] {
+  "actividad"
+  "auditoria"
+}
+
+// Changelog / Novedades: Versiones del ERP v2 (SemVer) y sus notas de cambios; solo la lee el backend.
+TableGroup changelog [color: #0369a1] {
+  "v2_changelog"
+}
+
+// Cron / Tareas programadas: Historial de ejecuciones de las tareas programadas del backend (pantalla solo para soporte).
+TableGroup cron [color: #a16207] {
+  "v2_cron_ejecuciones"
+}
+
+// Pendientes (tablero del proyecto): Tablero de pendientes del proyecto: destino único de la deuda técnica, bugs conocidos y mejoras (pantalla solo para soporte).
+TableGroup pendientes [color: #be185d] {
+  "dev_pendientes"
+}
+
+// CRM / Leads (stub en v2): CRM de v1: leads y leads por aprobar, etapas, orígenes, campañas, tipos de cliente/operación/venta, historial de etapas, actividades, agenda y tareas. En v2 el módulo es stub (sin pantallas): las tablas se conservan y el agente puede consultarlas.
+TableGroup crm [color: #ea580c] {
+  "activity_history"
+  "agenda"
+  "clasificaciones"
+  "crm_Agenda"
+  "crm_Encuestas"
+  "crm_Etapas"
+  "crm_Origen"
+  "crm_Recepcion"
+  "crm_campania"
+  "crm_config"
+  "crm_historial_etapas"
+  "crm_incidencias"
+  "crm_lead_naves"
+  "crm_tipoActividad"
+  "crm_tipoCliente"
+  "crm_tipoOperaciones"
+  "crm_tipoVenta"
+  "leads"
+  "leads_porAprobar"
+  "seguimientoComentarios"
+  "tareas"
+  "tareas_Notas"
+  "v_actividades_completo"
+  "v_leads_completo"
+}
+
+// Report Studio (CRM): Constructor de reportes/dashboards del sistema Report Studio: reportes, widgets posicionados en el canvas y permisos de acceso a reportes restringidos.
+TableGroup report_studio [color: #c2410c] {
+  "crm_reporte_permisos"
+  "crm_reports"
+  "crm_widgets"
+}
+
+// Legado v1 (sin consulta desde v2): Tablas heredadas de v1 (FlutterFlow, apagado el 2026-06-21) que el backend de v2 no consulta por nombre (verificado en apps/api; solo conciliacion figura en el universo del agente de consulta, bajo CxP). Se conservan: nada se elimina sin autorización caso por caso (OBSOLESCENCIA-BD.md). emails y email_attachments son un sistema de correo/tickets vía N8N distinto del módulo Correo.
+TableGroup legado_v1 [color: #78716c] {
+  "catReportes"
+  "conciliacion"
+  "email_attachments"
+  "emails"
+  "manuales"
+  "messages"
+  "parametros"
+  "reporte_html_parts"
+  "soporte_imagenes"
+  "soporte_seguimiento"
+  "soportes"
+  "tickets"
+  "versiones"
+}
+
+// Duplicados y respaldos: Copias y respaldos de desarrollo: las tablas cuyo COMMENT dice «This is a duplicate of …» y las vistas old/respaldo/backup/versión paralela que OBSOLESCENCIA-BD.md (§2) lista como candidatas a limpieza. Confirmar que nadie las lee antes de eliminarlas.
+TableGroup duplicados_respaldos [color: #a8a29e] {
+  "arrePdp_duplicate"
+  "catCategorias_duplicate"
+  "catFacturas_05112025"
+  "catFacturas_NoCargadas"
+  "leads_duplicate"
+  "v_pdpdetalle2"
+  "v_pdpdetalle_old"
+  "v_pdpdetalletotales_2"
+  "v_rentascombinadas_respaldo"
+  "v_resumenPresupuesto_backup_20250820"
+  "vista_pdpdetalle"
+}
+

@@ -1,0 +1,234 @@
+// Grupo: Fideicomiso
+// Fideicomiso de inversión: cabecera (fideicomiso), condiciones de adhesión por propiedad (fideCondiciones), dispersiones planeadas (fidePdpDispersion) y calculadas (fideDispersiones), periodos, y la contabilidad (conceptos, historial y saldos de banco). Las aportaciones y los pagos salen de pagos/pdpDetalle (Ventas).
+// GENERADO — NO EDITAR A MANO. Tablas externas aparecen solo con su PK (referencia).
+
+Table "fideCondiciones" [note: 'RLS: habilitado.'] {
+  "idfideCond" text [pk]
+  "fc" timestamptz [not null, default: `now()`]
+  "idPropiedad" text [not null, unique]
+  "noAdhesion" text [not null]
+  "Medio" text
+  "Apartado" "double precision"
+  "rendimiento" real
+  "PM" text
+  "comentarios" text [not null, default: '']
+  "uid" uuid
+  "idFide" text [not null, note: 'text']
+  "Prom9%" boolean [not null, default: false, note: 'Promocion del 9% el primer año']
+  "promoAnios" smallint [not null, default: 1, note: 'Duración en años de la promoción del 9% (solo aplica si "Prom9%"=true; sin promoción el CHECK exige 1). 1=primer año (default), 2=dos años. Inmutable una vez asignada la promoción: los 2 años solo se otorgan por ajuste manual autorizado, no desde la UI.']
+}
+
+Table "fideContaConceptos" [note: 'RLS: habilitado.'] {
+  "id" bigint [pk]
+  "fc" timestamptz [not null, default: `now()`]
+  "tipo" text
+  "concepto" text
+  "subconcepto" text [default: '']
+  "descripcion" text
+  "aplicaIVA" boolean [not null, default: false]
+  "orden" smallint [default: 0]
+  "orden_tipo" smallint [default: 99]
+  "orden_concepto" smallint [default: 99]
+}
+
+Table "fideContaHistorial" [note: 'RLS: habilitado.'] {
+  "id" bigint [pk, increment]
+  "fc" timestamptz [not null, default: `now()`]
+  "registro_id" bigint [not null]
+  "accion" text [not null]
+  "uid" uuid
+  "monto_antes" numeric(18,4)
+  "monto_nuevo" numeric(18,4)
+  "notas_antes" text
+  "notas_nuevo" text
+  "snapshot" jsonb
+}
+
+Table "fideContabilidad" [note: 'RLS: habilitado.'] {
+  "id" bigint [pk]
+  "fc" timestamptz [not null, default: `now()`]
+  "uid" uuid [default: `gen_random_uuid()`]
+  "status" boolean
+  "monto" "double precision" [not null, default: '0']
+  "mes" smallint [not null]
+  "anio" smallint [not null]
+  "tipo" text
+  "concepto" text
+  "subconcepto" text
+  "descripcion" text
+  "aplicaIVA" boolean [not null, default: false]
+  "notas" text
+
+  indexes {
+    ("anio", "mes", "tipo", "concepto", "subconcepto", "descripcion") [name: 'uq_fidecontabilidad_activo', unique]
+  }
+}
+
+Table "fideDispersiones" [note: 'RLS: habilitado.'] {
+  "id" integer [pk, increment]
+  "id_fideicomiso" text [not null]
+  "no_adhesion" text [not null]
+  "nombre_inversionista" text [not null]
+  "rfc_inversionista" text
+  "tipo_persona" text [not null]
+  "periodo_anio" integer [not null]
+  "periodo_mes" integer [not null]
+  "periodo_dia_inicio" integer [not null]
+  "periodo_dia_fin" integer [not null]
+  "tipo_periodo" text [not null]
+  "sub_periodo" text
+  "id_pago" text [not null]
+  "monto_pago" "double precision" [not null]
+  "fecha_pago" date [not null]
+  "fecha_inicio" date [not null]
+  "fecha_fin" date [not null]
+  "dias_periodo" integer [not null]
+  "noDispersion" text [not null]
+  "tasa_rendimiento" "double precision" [not null]
+  "rendimiento_bruto" "double precision" [not null]
+  "retencion_isr" "double precision" [not null]
+  "rendimiento_neto" "double precision" [not null]
+  "rendimiento_sph" "double precision" [not null]
+  "dispersion_neta" "double precision" [not null]
+  "fecha_calculo" timestamp [not null, default: `CURRENT_TIMESTAMP`]
+
+  indexes {
+    "fecha_calculo" [name: 'idx_fidedispersiones_fecha_calculo']
+    ("fecha_inicio", "fecha_fin") [name: 'idx_fidedispersiones_fechas']
+    "id_fideicomiso" [name: 'idx_fidedispersiones_id_fideicomiso']
+    "id_pago" [name: 'idx_fidedispersiones_id_pago']
+    "no_adhesion" [name: 'idx_fidedispersiones_no_adhesion']
+    ("periodo_anio", "periodo_mes") [name: 'idx_fidedispersiones_periodo']
+    ("id_fideicomiso", "no_adhesion", "id_pago", "fecha_inicio", "fecha_fin", "sub_periodo") [name: 'uq_fidedispersiones_registro', unique]
+    ("id_fideicomiso", "no_adhesion", "id_pago", "fecha_inicio", "fecha_fin") [name: 'uq_fidedispersiones_registro_sin_sub', unique]
+  }
+}
+
+Table "fideMesDispersion" [note: 'RLS: habilitado.'] {
+  "idfideMesDisp" text [pk]
+  "status" boolean [not null, default: true]
+  "uidr" uuid [not null, note: 'usuario que creo el registro']
+  "idFide" text [not null]
+  "mes" integer [not null]
+  "dia" integer [not null]
+}
+
+Table "fidePdpDispersion" [note: 'RLS: habilitado.'] {
+  "idFidePdpD" text [pk]
+  "status" boolean
+  "idFideCond" text [not null]
+  "monto" "double precision"
+  "numMov" integer
+  "fecfin" date [not null, note: 'Fecha de Dispersion']
+  "dias" integer [note: 'Dias de calculo para dispersion']
+  "rend" "double precision"
+  "fecini" date
+  "comsph" "double precision"
+  "nombreInversionista" text
+  "idPropiedad" text
+  "personalidad" text
+  "idPdp" text
+  "fc" timestamp [not null, default: `now()`]
+  "calculo_comsph" "double precision"
+  "calculo" "double precision"
+  "retencion_isr" "double precision"
+  "dispersion" "double precision"
+}
+
+Table "fideSaldosBanco" [note: 'RLS: habilitado.'] {
+  "id" bigint [pk, increment]
+  "fc" timestamptz [not null, default: `now()`]
+  "anio" smallint [not null]
+  "mes" smallint [not null]
+  "saldo" numeric(18,4) [not null]
+  "uidr" uuid
+
+  indexes {
+    ("anio", "mes") [unique]
+  }
+}
+
+Table "fide_periodos_dispersion" [note: 'RLS: habilitado.'] {
+  "id" integer [pk, increment]
+  "fec_inicio" date [not null]
+  "fec_fin" date [not null]
+  "no_dispersion" text [not null]
+}
+
+Table "fideicomiso" [note: 'RLS: habilitado.'] {
+  "idFide" text [pk]
+  "status" boolean [not null, default: true]
+  "uidr" uuid [not null]
+  "titulo" text
+  "Status" boolean [not null]
+  "fecinicio" date
+  "fecfin" date
+  "cantdispersiones" integer [not null, default: 4, note: 'Cantidad de dispersiones en el año']
+  "DxA" integer [not null, default: 365, note: 'Dias por Año']
+  "rendimiento" smallint [not null, default: '9', note: 'rendimiento maximo del fideicomiso']
+}
+
+Table "v_fideicomiso" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "idfide" text
+  "idPropiedad" text
+  "noAdhesion" text
+  "PM" text
+  "Medio" text
+  "Apartado" "double precision"
+  "rendimiento" real
+  "comentarios" text
+  "uid" uuid
+  "idInversionista" text
+  "nomDescriptivo" text
+  "bloque" text
+  "razonsocial" text
+  "monto" "double precision"
+  "cantpagos" integer
+  "fecha" date
+}
+
+Table "v_propiedadesfide" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "fc" timestamp
+  "idUser" text
+  "idPropiedad" text
+  "idInversionista" text
+  "nominversionista" text
+  "idNave" text
+  "numnave" integer
+  "situacion" text
+  "lote" integer
+  "mza" integer
+  "terreno" "double precision"
+  "construccion" "double precision"
+  "idParque" text
+  "nomparque" text
+  "nomDescriptivo" text
+  "idPdp" text
+  "tienenPdp" boolean
+  "pdpActivo" boolean
+  "tieneRgPdp" boolean
+  "tieneRaPdp" boolean
+  "rgPdpActivo" boolean
+  "raPdpActivo" boolean
+  "esTicket" boolean
+  "totalpdp" "double precision"
+  "totalpagos" "double precision"
+  "avance_porcentaje" numeric
+}
+
+Table "catUsers" [note: 'RLS: habilitado. Tabla de otro grupo (Usuarios y permisos) — se muestra como referencia.'] {
+  "uid" uuid [pk, default: `gen_random_uuid()`]
+}
+
+Table "propiedades" [note: 'RLS: habilitado. Tabla de otro grupo (Inversionistas / Propietarios (Ventas)) — se muestra como referencia.'] {
+  "idPropiedad" text [pk]
+}
+
+Ref: "fideCondiciones"."idFide" > "fideicomiso"."idFide" [delete: restrict]
+Ref: "fideCondiciones"."idPropiedad" > "propiedades"."idPropiedad" [delete: cascade]
+Ref: "fideCondiciones"."uid" > "catUsers"."uid"
+Ref: "fideContaHistorial"."registro_id" > "fideContabilidad"."id"
+Ref: "fideMesDispersion"."idFide" > "fideicomiso"."idFide" [delete: cascade]
+Ref: "fideMesDispersion"."uidr" > "catUsers"."uid"
+Ref: "fidePdpDispersion"."idFideCond" > "fideCondiciones"."idfideCond" [delete: cascade]
+Ref: "fideicomiso"."uidr" > "catUsers"."uid"

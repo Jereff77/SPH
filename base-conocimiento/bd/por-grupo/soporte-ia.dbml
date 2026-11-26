@@ -1,0 +1,61 @@
+// Grupo: Agente de IA de Soporte
+// Asistente flotante de soporte: sesiones, mensajes (con los módulos de la KB usados) y tickets de escalación creados solo tras confirmación del usuario.
+// GENERADO — NO EDITAR A MANO. Tablas externas aparecen solo con su PK (referencia).
+
+Table "v2_soporte_mensajes" [note: 'Mensajes del Agente de IA de Soporte v2 (pregunta/respuesta). modulos_detectados = documentos de la KB usados (trazabilidad del RAG). RLS: habilitado.'] {
+  "uuid" uuid [pk, default: `gen_random_uuid()`]
+  "session_id" uuid [not null]
+  "uid_usuario" uuid [not null]
+  "pregunta" text [not null]
+  "respuesta" text [not null, default: '']
+  "modulos_detectados" text[] [not null, default: `'{}'`]
+  "ruta_origen" text
+  "escalable" boolean [not null, default: false]
+  "tokens_entrada" integer
+  "tokens_salida" integer
+  "fc" timestamptz [not null, default: `now()`]
+  "debug_sql" text
+  "debug_meta" jsonb
+  "capturaPath" text [note: 'Path de la captura de pantalla adjunta en el bucket privado soporteCapturas (null si el mensaje no llevó captura). Se sirve con URL firmada.']
+
+  indexes {
+    ("session_id", "fc") [name: 'ix_v2_soporte_mensajes_sesion']
+  }
+}
+
+Table "v2_soporte_sesiones" [note: 'Sesiones (hilos) del Agente de IA de Soporte v2. Objeto nuevo v2; solo lo lee/escribe el backend (service_role). RLS: habilitado.'] {
+  "uuid" uuid [pk, default: `gen_random_uuid()`]
+  "uid_usuario" uuid [not null]
+  "titulo" text
+  "status" boolean [not null, default: true]
+  "fc" timestamptz [not null, default: `now()`]
+  "fum" timestamptz
+  "fumUser" uuid
+
+  indexes {
+    ("uid_usuario", "fc") [name: 'ix_v2_soporte_sesiones_uid']
+  }
+}
+
+Table "v2_soporte_tickets" [note: 'Tickets de escalación del Agente de IA de Soporte v2. Se crean SOLO tras confirmación explícita del usuario. Objeto nuevo v2. RLS: habilitado.'] {
+  "uuid" uuid [pk, default: `gen_random_uuid()`]
+  "uid_usuario" uuid [not null]
+  "session_id" uuid
+  "modulo" text
+  "ruta" text
+  "asunto" text [not null]
+  "resumen" text [not null]
+  "estado" text [not null, default: 'abierto']
+  "fc" timestamptz [not null, default: `now()`]
+  "fum" timestamptz
+  "fumUser" uuid
+
+  indexes {
+    ("estado", "fc") [name: 'ix_v2_soporte_tickets_estado']
+  }
+}
+
+
+
+Ref: "v2_soporte_mensajes"."session_id" > "v2_soporte_sesiones"."uuid" [delete: cascade]
+Ref: "v2_soporte_tickets"."session_id" > "v2_soporte_sesiones"."uuid" [delete: set null]

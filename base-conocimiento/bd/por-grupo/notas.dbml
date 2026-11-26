@@ -1,0 +1,27 @@
+// Grupo: Notas (chat reutilizable)
+// Notas y chat por entidad reutilizables en cualquier pantalla; la primera pantalla que las usa es Planes de renta (panel Notas del plan). Incluye los avisos automáticos de MontseAI.
+// GENERADO — NO EDITAR A MANO. Tablas externas aparecen solo con su PK (referencia).
+
+Table "notasEntidad" [note: 'Notas/chat por entidad (reutilizable). Se ubica por modulo+pantalla+entidadTipo+entidadId. tipo=usuario (persona) o sistema (aviso de MontseAI, agrupable vía detalle.cambios). Objeto nuevo v2; solo backend (service_role). RLS: habilitado.'] {
+  "id" uuid [pk, default: `gen_random_uuid()`]
+  "modulo" text [not null]
+  "pantalla" text [not null]
+  "entidadTipo" text [not null]
+  "entidadId" text [not null]
+  "tipo" text [not null, default: 'usuario']
+  "evento" text [note: 'Solo tipo=sistema: cambio_manual | inpc | contrato | cancelacion | liberacion.']
+  "texto" text [not null]
+  "detalle" jsonb [note: 'Tipo=sistema: datos del aviso (p. ej. cambios[] agrupados con campo, antes→después).']
+  "uid" uuid [note: 'Autor (tipo=usuario) o quien provocó el cambio (tipo=sistema). Sale del JWT, nunca del body.']
+  "fc" timestamptz [not null, default: `now()`]
+  "fa" timestamptz [not null, default: `now()`, note: 'Última actualización (los avisos agrupados se actualizan en vez de duplicarse).']
+
+  indexes {
+    ("modulo", "entidadTipo", "entidadId", "fc") [name: '"notasEntidad_entidad_idx"']
+    ("modulo", "pantalla", "entidadTipo", "entidadId", "fc") [name: '"notasEntidad_pantalla_idx"']
+  }
+}
+
+
+
+

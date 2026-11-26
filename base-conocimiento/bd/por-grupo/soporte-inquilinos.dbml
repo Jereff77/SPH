@@ -1,0 +1,66 @@
+// Grupo: Soporte a Inquilinos
+// Incidentes que reportan los inquilinos por correo: un incidente por hilo, mapeo aprendido remitente a inquilino/nave y árbol de seguimientos (eventos automáticos y notas internas).
+// GENERADO — NO EDITAR A MANO. Tablas externas aparecen solo con su PK (referencia).
+
+Table "incidentes" [note: 'Soporte a Inquilinos (v2): un incidente por hilo de correo de la cuenta de inquilinos. Objeto nuevo v2; solo backend (service_role). RLS: habilitado.'] {
+  "id" uuid [pk, default: `gen_random_uuid()`]
+  "folio" text [not null, unique]
+  "idCuenta" uuid [not null]
+  "conversationId" text [not null]
+  "asunto" text
+  "idArrendador" text
+  "idNavArrend" text
+  "idNave" text
+  "idParque" text
+  "estado" text [not null, default: 'Nuevo']
+  "detenidoOrigen" text
+  "asignadoA" uuid
+  "categoria" text
+  "prioridad" text
+  "ultimaActividad" timestamptz [not null, default: `now()`]
+  "creadoEn" timestamptz [not null, default: `now()`]
+  "status" boolean [not null, default: true]
+  "fc" timestamptz [not null, default: `now()`]
+  "fum" timestamptz
+  "fumUser" uuid
+
+  indexes {
+    ("idCuenta", "conversationId") [unique]
+    "idArrendador" [name: 'ix_incidentes_arrendador']
+    "asignadoA" [name: 'ix_incidentes_asignado']
+    ("estado", "ultimaActividad") [name: 'ix_incidentes_estado']
+  }
+}
+
+Table "incidentes_remitentes" [note: 'Mapeo aprendido remitente(email)->inquilino/nave/parque para auto-vincular incidentes futuros (patrón arre_ordenante). Objeto nuevo v2. RLS: habilitado.'] {
+  "id" uuid [pk, default: `gen_random_uuid()`]
+  "email" text [not null, unique]
+  "idArrendador" text
+  "idNavArrend" text
+  "idNave" text
+  "idParque" text
+  "veces" integer [not null, default: 1]
+  "primeraVez" timestamptz [not null, default: `now()`]
+  "ultimaVez" timestamptz [not null, default: `now()`]
+}
+
+Table "incidentes_seguimientos" [note: 'Árbol de seguimientos de Soporte a Inquilinos: eventos automáticos + notas internas por incidente. Objeto nuevo v2. RLS: habilitado.'] {
+  "id" uuid [pk, default: `gen_random_uuid()`]
+  "idIncidente" uuid [not null]
+  "tipo" text [not null, default: 'evento']
+  "texto" text [not null]
+  "detalle" jsonb
+  "uid" uuid
+  "fc" timestamptz [not null, default: `now()`]
+
+  indexes {
+    ("idIncidente", "fc") [name: 'ix_incidentes_seguimientos_inc']
+  }
+}
+
+Table "correo_cuentas" [note: 'RLS: habilitado. Tabla de otro grupo (Correo (buzón de facturas)) — se muestra como referencia.'] {
+  "id" uuid [pk, default: `gen_random_uuid()`]
+}
+
+Ref: "incidentes"."idCuenta" > "correo_cuentas"."id" [delete: cascade]
+Ref: "incidentes_seguimientos"."idIncidente" > "incidentes"."id" [delete: cascade]

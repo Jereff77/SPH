@@ -1,0 +1,459 @@
+// Grupo: Arrendatarios (rentas y cobranza)
+// Arrendamiento de naves: propiedades arrendadas (arrenPropiedades), planes de renta (arrePdp) con su corrida mensual (arrePdpDetalle), conceptos, pagos aplicados (arre_pagos), traspasos de depósito de garantía, bitácora de incrementos por INPC y responsables de parque. movbancarios guarda los depósitos bancarios que se aplican a las rentas (CxP también lo usa para conciliar).
+// GENERADO — NO EDITAR A MANO. Tablas externas aparecen solo con su PK (referencia).
+
+Enum "Area" {
+  "Modulo"
+  "Opcion"
+}
+
+Enum "Modulos" {
+  "Arrendatarios"
+  "Comisiones"
+  "Configuraciones"
+  "CRM"
+  "Cuentas por Pagar"
+  "Fideicomiso"
+  "Inversionistas"
+  "Parques"
+  "Correo"
+}
+
+Enum "arrePdpVigente" {
+  "Si"
+  "3 Meses"
+  "2 Meses"
+  "1 Mes"
+  "No"
+}
+
+Enum "mesGratis" {
+  "No"
+  "Si"
+  "Medio"
+}
+
+Enum "statusTicket" {
+  "Abierto"
+  "En Proceso"
+  "Cerrado"
+}
+
+Enum "tipoConceptos" {
+  "Tipo"
+  "Concepto"
+  "subConcepto"
+}
+
+Table "arreConceptos" [note: 'RLS: habilitado.'] {
+  "fc" timestamp [not null, default: `now()`]
+  "uid" text
+  "idArreConcepto" text [pk]
+  "status" boolean [default: true]
+  "idArrendador" text
+  "idArrePdp" text [not null]
+  "concepto" text
+  "mInicio" integer
+  "periodo" integer
+  "monto" "double precision"
+}
+
+Table "arrePdp" [note: 'Plan de pagos del arrendamiento de la nave RLS: habilitado.'] {
+  "idArrePdp" text [pk]
+  "uid" uuid
+  "fc" timestamptz [not null, default: `now()`]
+  "status" boolean [default: true]
+  "idArrendador" text [not null]
+  "idNavArrend" text [not null]
+  "fecInicio" date
+  "plazo" smallint
+  "deposito" "double precision"
+  "precioM2" real
+  "construccionM2" real
+  "rtaBase" "double precision"
+  "INPC" "double precision" [not null, default: '0']
+  "INPCPlus" "double precision" [not null, default: '0']
+  "pm2Admin" "double precision" [not null, default: '0']
+  "pm2Mtto" "double precision" [not null, default: '0']
+  "pm2Vig" "double precision" [not null, default: '0']
+  "vigente" boolean [default: true]
+  "Moneda" text [not null, default: 'MXN']
+  "mesGracia" jsonb [not null, default: `'{"renta": 0.0, "vigilancia": 0.0, "mantenimiento"`, note: 'meses de gracia']
+  "arrePdpVigente" "arrePdpVigente" [not null, default: 'Si']
+  "fecFin" date
+  "canceladoAnticipado" boolean [not null, default: false, note: 'v2: contrato terminado por cancelación anticipada.']
+  "fecCancelacion" date [note: 'v2: fin efectivo del contrato cancelado (fecha de la partida de corte).']
+  "canceladoPor" uuid [note: 'v2: uid del usuario que canceló.']
+  "motivoCancelacion" text [note: 'v2: motivo de la cancelación (texto libre).']
+  "contratoFirmado" boolean [not null, default: false, note: 'Si ya se cuenta con el contrato firmado de ESTA versión del plan (nuevo o renovación). Se marca desde Arrendatarios > Planes de Renta.']
+  "idContratoDoc" text [note: 'Documento (inversionista_docs) que respalda el contrato firmado de esta versión del plan. NULL si contratoFirmado=false.']
+}
+
+Table "arrePdpDetalle" [note: 'RLS: habilitado.'] {
+  "idArrePdpDet" text [pk]
+  "fc" timestamptz [not null, default: `now()`]
+  "status" boolean [not null, default: true]
+  "uidc" uuid [not null, note: 'usuario creo registro']
+  "idArrePdp" text [not null]
+  "tipoOperacion" bigint [not null]
+  "numPartida" integer
+  "concepto" text
+  "fecha" timestamp
+  "pm2" numeric(15,8) [not null, default: 0]
+  "constM2" numeric(15,8) [not null, default: 0]
+  "comprobantePago" text [default: '']
+  "INPC" numeric(15,8) [not null, default: '0']
+  "ptsINPC" numeric(15,8) [not null, default: '0']
+  "anio" smallint [not null, default: '0']
+  "montoDividido" boolean [not null, default: false, note: 'True cuendo el monto se dividio entre los meses del periodo']
+  "UltimoPago" boolean [not null, default: false]
+  "ciclo" integer [note: 'el ciclo se marca con el año del inicio del periodo']
+  "inc_x_inpc" "double precision" [not null, default: '0']
+  "cantidadAplicada" "double precision" [default: '0', note: 'pago recibido por el arrendador']
+  "uidPago" uuid [note: 'usuario registro el pago']
+  "fecPago" date [note: 'fecha en que se realizo el pago']
+  "cantidad2" real [default: 0]
+  "inpcTotal" numeric(15,8) [default: `("INPC" + "ptsINPC")`]
+  "cantidad" numeric [default: `(pm2 * "constM2")`]
+  "moneda" text [not null, default: 'MXN']
+  "tieneMesGratis" "mesGratis" [default: 'No', note: 'Indica si en el pago lo tiene gratis o medio mes gratis']
+  "idRtaA" text
+  "comSPH" real [default: '0']
+  "iva" numeric [not null, default: 0, note: 'Monto de IVA de la partida (v2) = round(cantidad*tasa,2); tasa de catParametros(idCorto=\'iva\'); 0 para Deposito Garantia. La mantiene el trigger v2_arrepdpdetalle_calc_iva.']
+  "aplicaInpc" boolean [not null, default: true, note: 'true = el concepto se incrementa con INPC+pts en el aniversario (conceptos del plan). false = cargo extraordinario agregado desde Gestión de Pagos (agua, moratorios, penalización puntual), exento del incremento automático.']
+
+  indexes {
+    "idArrePdp" [name: '"arrePdpDetalle_idArrePdp_idx"']
+  }
+}
+
+Table "arre_ContratosDosMeses" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "idArrePdp" text
+  "fecInicio" date
+  "plazo" smallint
+  "fecha" timestamp
+  "concepto" text
+  "numPartida" integer
+  "nomDescriptivo" text
+}
+
+Table "arre_incrementos" [note: 'Bitácora de incrementos de renta por INPC (Arrendatarios). Una fila por plan+año incrementado; detalle = snapshot por concepto para reversión exacta. Fuente de verdad de "¿ya se aplicó?" (el INPC de la corrida puede traer arrastres). RLS: habilitado.'] {
+  "id" uuid [pk, default: `gen_random_uuid()`]
+  "idArrePdp" text [not null]
+  "anioAplicado" smallint [not null]
+  "idInpc" text [not null]
+  "inpcAplicado" numeric [not null]
+  "ptsAplicados" numeric [not null, default: 0]
+  "desfaseMeses" smallint
+  "detalle" jsonb [not null]
+  "origen" text [not null]
+  "estado" text [not null, default: 'aplicado']
+  "correoNotificado" text[]
+  "fecNotificacion" timestamptz
+  "revertidoPor" text
+  "fecReversion" timestamptz
+  "motivoReversion" text
+  "uidr" text [not null]
+  "fc" timestamptz [not null, default: `now()`]
+
+  indexes {
+    "idInpc" [name: 'arre_incrementos_idinpc']
+    ("idArrePdp", "anioAplicado") [name: 'arre_incrementos_unico_aplicado', unique]
+  }
+}
+
+Table "arre_ordenante" [note: 'Mapeo aprendido ordenante↔arrendatario: qué ordenantes (nombre normalizado) han pagado a cada arrendatario; sugiere el depósito al aplicar pagos. RLS: habilitado.'] {
+  "id" uuid [pk, default: `gen_random_uuid()`]
+  "idArrendador" text [not null]
+  "ordenante" text [not null]
+  "veces" integer [not null, default: 1]
+  "ultimoImporte" "double precision"
+  "primeraVez" timestamptz [not null, default: `now()`]
+  "ultimaVez" timestamptz [not null, default: `now()`]
+
+  indexes {
+    ("idArrendador", "ordenante") [unique]
+    "idArrendador" [name: 'arre_ordenante_arrendador_idx']
+  }
+}
+
+Table "arre_pagos" [note: 'Pagos de arrendamiento: una fila por partida (arrePdpDetalle) pagada con un depósito (movbancarios). Fuente de verdad de las aplicaciones + historial (estado aplicado/desaplicado). Patrón análogo a la tabla pagos de Ventas. Sin FKs estrictas a tablas v1 para no acoplar; el backend valida la integridad. RLS: habilitado.'] {
+  "id" uuid [pk, default: `gen_random_uuid()`]
+  "idArrePdpDet" text [not null]
+  "idArrePdp" text
+  "idArrendador" text
+  "idmov" text [not null]
+  "uidPago" uuid [not null]
+  "monto" "double precision" [not null]
+  "fecPago" date [not null]
+  "comprobante" text
+  "uid" text
+  "estado" text [not null, default: 'aplicado']
+  "aplicadoEn" timestamptz [not null, default: `now()`]
+  "desaplicadoPor" text
+  "desaplicadoEn" timestamptz
+  "motivoDesaplicacion" text
+  "fc" timestamptz [not null, default: `now()`]
+
+  indexes {
+    "idArrendador" [name: 'arre_pagos_arrendador_idx']
+    "idmov" [name: 'arre_pagos_mov_idx']
+    "idArrePdpDet" [name: 'arre_pagos_partida_activa_idx', unique]
+    "uidPago" [name: 'arre_pagos_uidpago_idx']
+  }
+}
+
+Table "arre_traspasos_deposito" [note: 'Traspaso en papel de depósito de garantía entre planes del mismo arrendatario (una fila por par origen→destino). Nunca se borra: la reversa cambia estado. Solo backend (service_role). RLS: habilitado.'] {
+  "id" uuid [pk, default: `gen_random_uuid()`]
+  "seq" bigint [not null]
+  "idArrePdpOrigen" text [not null]
+  "idArrePdpDestino" text [not null]
+  "idDetOrigen" text [not null]
+  "idDetDestino" text [not null]
+  "idArrendador" text [not null]
+  "moneda" text [not null]
+  "monto" numeric(15,8) [not null]
+  "pm2Antes" numeric(15,8) [not null, note: 'pm2 de la partida destino antes de este traspaso. Solo auditoría.']
+  "marcoPagada" boolean [not null, default: false, note: 'true si esta fila dejó el destino en 0 y puso fecPago (sin arre_pagos).']
+  "fecTraspaso" date [not null]
+  "nota" text [not null]
+  "confirmadoRecibido" boolean [not null]
+  "estado" text [not null, default: 'aplicado']
+  "claveIdempotencia" uuid [not null]
+  "uid" uuid [not null]
+  "fc" timestamptz [not null, default: `now()`]
+  "revertidoPor" uuid
+  "fecReversion" timestamptz
+  "motivoReversion" text
+
+  indexes {
+    ("claveIdempotencia", "idArrePdpOrigen") [name: 'arre_traspasos_clave_origen_uk', unique]
+    ("idArrePdpDestino", "estado") [name: 'arre_traspasos_destino_idx']
+    "idDetOrigen" [name: 'arre_traspasos_detorigen_idx']
+    ("idArrePdpOrigen", "estado") [name: 'arre_traspasos_origen_idx']
+  }
+}
+
+Table "arrenPropiedades" [note: 'Propiedades arrendadas RLS: habilitado.'] {
+  "idNavArrend" text [pk]
+  "fc" timestamptz [not null, default: `now()`]
+  "status" boolean [not null, default: true]
+  "uid" text [not null]
+  "idArrendador" text [not null]
+  "idParque" text [not null]
+  "idNave" text [not null]
+  "tienePdp" boolean [not null, default: false]
+  "pdpActivo" boolean [not null, default: false]
+  "idArrePdp" text
+  "pdpVigente" boolean [default: true]
+  "motivoBaja" text [note: 'Motivo de negocio de la liberacion de la nave (status=false). Lo escribe liberarNave y lo audita trg_auditoria; el actor/fecha viven en la tabla auditoria.']
+
+  indexes {
+    "status" [name: '"arrenPropiedades_status_idx"']
+  }
+}
+
+Table "movbancarios" [note: 'RLS: habilitado.'] {
+  "idmov" text [pk]
+  "fc" timestamptz [not null, default: `now()`]
+  "asunto" text
+  "genero" text
+  "fecOperacion" date
+  "horaOperacion" "time without time zone"
+  "ordenante" text
+  "ctaDestino" text
+  "bcoDestino" text
+  "beneficiario" text
+  "aplicar" text
+  "importe" "double precision"
+  "cancepto" text
+  "referencia" text
+  "autorizacion" text
+  "rastreo" text [not null, unique]
+  "uidAsignado" text
+  "tipo" text [not null, default: 'Transferencias']
+  "bancoEmisor" text
+  "aplicado" boolean [not null, default: false]
+  "folioCFDI" text [note: 'UUID de la factura a la que se le aplico el pago']
+  "numAnio" integer [default: `EXTRACT(year FROM "fecOperacion")`]
+  "numMes" integer [default: `EXTRACT(month FROM "fecOperacion")`]
+  "idArrePdp" text [note: 'El id del arrendamiento separado por un - y el numero de la partida']
+  "idtipo" integer [default: ` CASE WHEN (tipo = 'Transferencia'::text) THEN`]
+  "imgComp" text
+  "manual" boolean [not null, default: false]
+  "Operacion" text [not null, default: 'Transferencia Interbancaria SPEI']
+  "moneda" text [default: 'MNX']
+  "idUnico" text
+
+  indexes {
+    "idUnico" [name: '"movbancarios_idUnico_unico"', unique]
+  }
+}
+
+Table "parque_responsables" [note: 'Responsables de parque (N por parque) para notificaciones de incrementos INPC de Arrendatarios. uid = catUsers.uid (activo y con correo; valida el backend). Sin FK dura (patrón del proyecto). Baja = DELETE (queda rastro en auditoria). RLS: habilitado.'] {
+  "id" uuid [pk, default: `gen_random_uuid()`]
+  "idParque" text [not null]
+  "uid" text [not null]
+  "uidr" text
+  "fc" timestamptz [not null, default: `now()`]
+
+  indexes {
+    ("idParque", "uid") [unique]
+  }
+}
+
+Table "v_ContratosTresMeses" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "idArrePdp" text
+  "fecInicio" date
+  "plazo" smallint
+  "fecha" timestamp
+  "concepto" text
+  "numPartida" integer
+  "nomDescriptivo" text
+}
+
+Table "v_arreContratosUnMes" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "idArrePdp" text
+  "fecInicio" date
+  "plazo" smallint
+  "fecha" timestamp
+  "concepto" text
+  "numPartida" integer
+  "nomDescriptivo" text
+}
+
+Table "v_arreNavConPdp" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "idNavArrend" text
+  "idArrendador" text
+  "idArrePdp" text
+  "tienePdp" boolean
+  "pdpActivo" boolean
+  "fecInicio" date
+  "plazo" integer
+  "deposito" "double precision"
+  "precioM2" real
+  "construccionM2" real
+  "rtaBase" "double precision"
+  "INPC" "double precision"
+  "INPCPlus" "double precision"
+  "pm2Admin" "double precision"
+  "pm2Mtto" "double precision"
+  "pm2Vig" "double precision"
+}
+
+Table "v_arrecontratosproximos" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "idArrePdp" text
+  "fecInicio" date
+  "plazo" smallint
+  "fecha" timestamp
+  "concepto" text
+  "numPartida" integer
+  "nomDescriptivo" text
+}
+
+Table "v_arrenPdpMes" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "fecha" timestamp
+  "idArrePdp" text
+  "idArrePdpDet" text
+  "mes" numeric
+  "anio" numeric
+  "nomDescriptivo" text
+  "razonsocial" text
+  "concepto" text
+  "cantidad" real
+  "balance" "double precision"
+}
+
+Table "v_arrenPdpMesTotales" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "fecha" timestamp
+  "idArrePdp" text
+  "idArrePdpDet" text
+  "numPartida" integer
+  "mes" numeric
+  "anio" numeric
+  "nomDescriptivo" text
+  "razonsocial" text
+  "concepto" text
+  "cantidad" real
+  "balance" "double precision"
+}
+
+Table "v_arrendadasNaves" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "idNavArrend" text
+  "idArrendatario" text
+  "idParque" text
+  "idNave" text
+  "tienePdp" boolean
+  "pdpActivo" boolean
+  "idArrendadoPdp" text
+  "situacion" text
+  "lote" integer
+  "mza" integer
+  "terreno" "double precision"
+  "construccion" "double precision"
+  "precio" "double precision"
+  "numNave" integer
+  "numNaveNAME" text
+  "Arrendada" boolean
+  "esTicket" boolean
+  "nomParque" text
+  "nomDescriptivo" text
+  "FecUP" timestamp
+}
+
+Table "v_arrepdpdet_totales" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "numPartida" integer
+  "anio" smallint
+  "fecha" date
+  "pm2" "double precision"
+  "constM2" "double precision"
+  "INPC" real
+  "ptsINPC" real
+  "totalINPC" real
+  "ciclo" integer
+  "total_cantidad" numeric
+  "idArrePdp" text
+}
+
+Table "catTipoOperacion" [note: 'RLS: habilitado. Tabla de otro grupo (Catálogos de referencia) — se muestra como referencia.'] {
+  "id" bigint [pk]
+}
+
+Table "catUsers" [note: 'RLS: habilitado. Tabla de otro grupo (Usuarios y permisos) — se muestra como referencia.'] {
+  "uid" uuid [pk, default: `gen_random_uuid()`]
+}
+
+Table "inversionista" [note: 'RLS: habilitado. Tabla de otro grupo (Clientes (padrón)) — se muestra como referencia.'] {
+  "idInversionista" text [pk]
+}
+
+Table "inversionista_docs" [note: 'RLS: habilitado. Tabla de otro grupo (Clientes (padrón)) — se muestra como referencia.'] {
+  "idDocumento" text [pk]
+}
+
+Table "naves" [note: 'RLS: habilitado. Tabla de otro grupo (Parques y naves) — se muestra como referencia.'] {
+  "idNave" text [pk]
+}
+
+Table "parques" [note: 'RLS: habilitado. Tabla de otro grupo (Parques y naves) — se muestra como referencia.'] {
+  "idParque" text [pk]
+}
+
+Ref: "arreConceptos"."idArrePdp" > "arrePdp"."idArrePdp" [delete: cascade]
+Ref: "arrePdp"."idArrendador" > "inversionista"."idInversionista"
+Ref: "arrePdp"."idContratoDoc" > "inversionista_docs"."idDocumento"
+Ref: "arrePdp"."idNavArrend" > "arrenPropiedades"."idNavArrend" [delete: cascade]
+Ref: "arrePdp"."uid" > "catUsers"."uid"
+Ref: "arrePdpDetalle"."idArrePdp" > "arrePdp"."idArrePdp" [delete: cascade]
+Ref: "arrePdpDetalle"."tipoOperacion" > "catTipoOperacion"."id"
+Ref: "arrePdpDetalle"."uidc" > "catUsers"."uid"
+Ref: "arre_traspasos_deposito"."idArrendador" > "inversionista"."idInversionista" [delete: restrict]
+Ref: "arre_traspasos_deposito"."idArrePdpDestino" > "arrePdp"."idArrePdp" [delete: restrict]
+Ref: "arre_traspasos_deposito"."idArrePdpOrigen" > "arrePdp"."idArrePdp" [delete: restrict]
+Ref: "arre_traspasos_deposito"."idDetDestino" > "arrePdpDetalle"."idArrePdpDet" [delete: restrict]
+Ref: "arre_traspasos_deposito"."idDetOrigen" > "arrePdpDetalle"."idArrePdpDet" [delete: restrict]
+Ref: "arre_traspasos_deposito"."revertidoPor" > "catUsers"."uid"
+Ref: "arre_traspasos_deposito"."uid" > "catUsers"."uid"
+Ref: "arrenPropiedades"."idArrendador" > "inversionista"."idInversionista"
+Ref: "arrenPropiedades"."idNave" > "naves"."idNave"
+Ref: "arrenPropiedades"."idParque" > "parques"."idParque"

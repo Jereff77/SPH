@@ -1,0 +1,42 @@
+// Grupo: Configuración y parámetros
+// Configuración clave-valor de la plataforma (SPHConfiguraciones), parámetros de negocio (catParametros) y el índice INPC mensual (inpc) que alimenta los incrementos de renta y el landing.
+// GENERADO — NO EDITAR A MANO. Tablas externas aparecen solo con su PK (referencia).
+
+Table "SPHConfiguraciones" [note: 'Configuraciones internas de la plataforma RLS: habilitado.'] {
+  "idConfig" uuid [pk, default: `gen_random_uuid()`]
+  "created_at" timestamp [not null, default: `now()`]
+  "parametro" text
+  "valor" text
+  "tipo" smallint [not null, default: '0']
+  "status" boolean [not null, default: true]
+  "detalle" text
+}
+
+Table "catParametros" [note: 'Parametros para SPH RLS: habilitado.'] {
+  "id" bigint [pk]
+  "fc" timestamp [not null, default: `now()`]
+  "status" boolean [not null, default: true]
+  "uidr" text
+  "concepto" text
+  "valor" "double precision"
+  "fechaIni" date [not null]
+  "fechaFin" date
+  "idCorto" text [not null, note: 'Descripcion del concepto corto']
+}
+
+Table "inpc" [note: 'Guarda de manera mensula el inpc RLS: habilitado.'] {
+  "id" text [pk]
+  "fc" timestamptz [not null, default: `now()`]
+  "anio" smallint [not null]
+  "mes" smallint [not null]
+  "inpc" real [not null]
+  "nota" text [default: '']
+  "consecutivo" bigint [not null, unique]
+  "uidUM" uuid [note: 'uid de ultima modificacion']
+  "fum" timestamptz [note: 'fecha de ultima modificacion']
+  "uidr" uuid [note: 'uisuario que registro']
+}
+
+
+
+

@@ -1,0 +1,26 @@
+// Grupo: Cron / Tareas programadas
+// Historial de ejecuciones de las tareas programadas del backend (pantalla solo para soporte).
+// GENERADO — NO EDITAR A MANO. Tablas externas aparecen solo con su PK (referencia).
+
+Table "v2_cron_ejecuciones" [note: 'RLS: habilitado.'] {
+  "id" bigint [pk]
+  "tarea" text [not null]
+  "origen" text [not null, default: 'programada']
+  "estado" text [not null]
+  "mensaje" text
+  "detalle" jsonb
+  "inicio" timestamptz [not null, default: `now()`]
+  "fin" timestamptz
+  "duracion_ms" integer
+  "ejecutado_por" uuid
+  "creado_en" timestamptz [not null, default: `now()`]
+
+  indexes {
+    "inicio" [name: 'ix_v2_cron_ejec_inicio']
+    ("tarea", "inicio") [name: 'ix_v2_cron_ejec_tarea_inicio']
+  }
+}
+
+
+
+

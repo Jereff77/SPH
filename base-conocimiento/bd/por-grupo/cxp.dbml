@@ -1,0 +1,496 @@
+// Grupo: Cuentas por pagar (CxP)
+// Solicitudes de pago a proveedores (cxp, cxp_ppd con pagos diferidos), comentarios, autorizaciones, proveedores y sus documentos, bancos, claves SAT, facturas, cuentas contables con presupuesto, fechas habilitadas y bitácoras de correos (avisos REP y recordatorios de aprobación).
+// GENERADO — NO EDITAR A MANO. Tablas externas aparecen solo con su PK (referencia).
+
+Table "PresCategorias" [note: 'RLS: habilitado.'] {
+  "idCategoria" text [pk]
+  "fc" timestamptz [not null, default: `now()`]
+  "status" boolean [default: true]
+  "uidr" uuid [note: 'usuario que creo el registro']
+  "cuenta" text
+  "seccion" text
+  "descripcion" text
+  "uidResponsable" uuid [not null]
+  "Presupuesto" "double precision" [not null, default: '0']
+  "UAP" uuid [note: 'Usuario actualizo presupuesto']
+  "FAP" timestamptz [note: 'Fecha de  actualizacion de Presupuesto']
+  "presupuestable" boolean [not null, default: true]
+}
+
+Table "PresDetalle" [note: 'RLS: habilitado.'] {
+  "id" bigint [pk]
+  "fc" timestamptz [not null, default: `now()`]
+  "uidc" uuid [not null, note: 'usuario que crea el registro']
+  "idCategoria" text [not null]
+  "anio" smallint [not null]
+  "mes" smallint [not null]
+  "monto" "double precision" [not null, default: '0']
+  "fua" timestamptz [note: 'fecha ultima modificacion']
+  "uidm" uuid [not null, note: 'usuario que modifico el registro']
+  "idPresupuesto" uuid [not null]
+  "claveUnica" text [not null, unique]
+
+  indexes {
+    ("idCategoria", "anio", "mes") [unique]
+  }
+}
+
+Table "Presupuestos" [note: 'Creacion de Presupuestos RLS: habilitado.'] {
+  "uidr" uuid [not null, default: `auth.uid()`]
+  "fc" timestamptz [not null, default: `now()`]
+  "status" boolean [not null, default: true]
+  "titulo" text [not null]
+  "anio" integer [not null]
+  "idPresupuesto" uuid [pk, default: `gen_random_uuid()`]
+}
+
+Table "autorizaciones" [note: 'Lista de las autorizaciones al crear rentas RLS: habilitado.'] {
+  "idAutorizaciones" bigint [pk]
+  "fc" timestamp [not null, default: `now()`]
+  "status" boolean [default: true]
+  "nivelAutorizacion" smallint
+  "pantalla" text
+  "idReferencia" text
+  "uidSolicito" text
+  "justificacion" text
+  "uidAutorizo" text
+  "autorizacion" text
+  "statusAutorizacion" smallint [default: '0', note: '0.- Pendiente | 1.- Autorizado | 2.- No Autorizado | 3.- Pospuesto']
+  "fAutorizacion" timestamp
+}
+
+Table "catBancos" [note: 'RLS: habilitado.'] {
+  "id" integer [pk, increment]
+  "nombre" varchar(255) [not null]
+  "codigo" varchar(3) [not null]
+  "tipo" varchar(50)
+  "created_at" timestamptz [default: `timezone('utc'::text, now())`]
+}
+
+Table "catClavesProdServ" [note: 'RLS: habilitado.'] {
+  "idClave" uuid [pk, default: `gen_random_uuid()`]
+  "claveProdServ" text [not null, unique]
+  "descripcion" text
+  "retieneIVA" boolean [not null, default: false]
+  "retieneISR" boolean [not null, default: false]
+  "status" boolean [not null, default: true]
+  "fc" timestamp [not null, default: `now()`]
+  "uidr" uuid
+}
+
+Table "catFacturas" [note: 'RLS: habilitado.'] {
+  "idFactura" text [pk]
+  "status" boolean [not null, default: true]
+  "fc" timestamp [not null, default: `now()`]
+  "folioCFDI" text
+  "fecCFDI" timestamp
+  "totalCFDI" "double precision"
+  "subtotalCFDI" "double precision"
+  "moneda" text
+  "rfcEmisor" text
+  "nombreEmisor" text
+  "regimenFiscal" integer
+  "descripcion" text
+  "idInversionista" text
+  "nomDescriptivo" text
+  "idRGdet" text
+  "uidr" text [note: 'Usuario que registro']
+  "fum" timestamp
+  "aplicada" boolean [not null, default: false]
+  "anio" integer [default: 2024]
+  "idRAdet" text
+  "uuidCFDI" text [not null, default: '', note: 'id factura']
+  "selloSAT" text
+  "noCertificadoSAT" text
+  "mesFactura" smallint [not null]
+  "anioCFDI" smallint [not null]
+  "concepto" text [not null, default: '']
+  "manual" boolean [not null, default: false, note: 'True = La factura fue cargada por un usuario | False = La factura fue cargada por el bot']
+}
+
+Table "catFacturasDocs" [note: 'RLS: habilitado.'] {
+  "idFacturasDocs" text [pk]
+  "fc" timestamp [not null, default: `now()`]
+  "status" boolean [not null, default: true]
+  "urlPDF" text
+  "urlXML" text
+  "aplicado" boolean [not null, default: false]
+}
+
+Table "catProveedores" [note: 'RLS: habilitado.'] {
+  "idProveedor" text [pk]
+  "fc" timestamp [not null, default: `now()`]
+  "status" boolean [not null, default: true]
+  "nombre" text
+  "apellidos" text
+  "rfc" text [not null, unique]
+  "razonSocial" text [not null]
+  "email" text
+  "telefono" text
+  "noCuenta" text
+  "tipoIdentificacion" smallint [note: '1 = INE | 2 = Pasaporte']
+  "numIdentificacion" text [default: '']
+  "nombreBanco" text [not null]
+  "tipoCuenta" text [not null]
+  "personalidad" text
+  "claveRegimen" bigint
+}
+
+Table "catProveedores_docs" [note: 'RLS: habilitado.'] {
+  "idUser" text
+  "fc" timestamp [default: `now()`]
+  "status" boolean [default: true]
+  "idDocumento" text [pk]
+  "idProveedor" text
+  "titulo" text
+  "descripcion" text
+  "urldoc" text
+}
+
+Table "comprobantesPago" [note: 'RLS: habilitado.'] {
+  "idCxp" text [not null]
+  "idComprobante" text [pk]
+  "fecha_subida" timestamp [not null, default: `now()`]
+  "urldoc" text [not null]
+  "nombredoc" text
+  "descripcion" text
+  "tipo" integer [note: '1 = PDF | 2 = XML']
+}
+
+Table "cxp" [note: 'RLS: habilitado.'] {
+  "idCxp" text [pk]
+  "fc" timestamp [not null, default: `now()`]
+  "status" boolean [not null, default: true]
+  "uidr" uuid [not null]
+  "estado" text
+  "idProveedor" text [not null]
+  "tipoProveedor" integer [not null, note: '1 = Proveedor, 2 = Inversionista, 3 = Comisionista']
+  "nombreProveedor" text
+  "fecCFDI" date
+  "fecSolicitud" date
+  "folio" text [unique]
+  "idCategoria" text [not null]
+  "parque" text
+  "nave" text
+  "concepto" text
+  "subtotal" "double precision" [default: '0']
+  "total" "double precision" [not null]
+  "autorizo" uuid
+  "fecAutorizacion" timestamp
+  "pagador" uuid
+  "fecPago" timestamp
+  "montoAplicado" "double precision" [not null, default: '0']
+  "urlXLM" text
+  "urlCFDI" text
+  "numSem" integer [default: `EXTRACT(week FROM "fecSolicitud")`]
+  "numAnio" integer [default: `EXTRACT(year FROM fc)`]
+  "numMes" integer [default: `EXTRACT(month FROM fc)`]
+  "rangoSemana" text
+  "ultimoComentario" text [not null, default: '']
+  "nomCFDI" text [not null, default: '']
+  "idEstado" smallint [default: '1', note: '1. Guardado | 2. Enviado | 3. Rechazado | 4. Aprobado | 5. Reprogramado | 6. Pagado | 7. Pago T. Bancaria | 99. Aprobado sin pago aplicado']
+  "uidGerente" text [note: 'Gerente aprobador']
+  "idMovBancarios" text
+  "idCxpPPD" text
+  "lineaCaptura" text [unique]
+  "referencia" text
+  "fechaLimite" date
+  "pagoInmediato" boolean
+  "esUrgente" boolean [not null, default: false]
+  "completada" boolean [not null, default: true]
+  "tdc" boolean [not null, default: false, note: 'Pago con tarjeta de SPH']
+  "moneda" text [not null, default: 'MXN']
+  "tipoOperacion" smallint [not null, default: '1', note: '1. Solicitud de Pago | 2. Solicitud Urgente |3. Pago TdC | 4. Linea de Captura | 5. Devolución | 6. Factura sin XML']
+  "nomGerente" text [note: 'agrega el nombre del gerente a quien se asigno el pago']
+  "autorizadoFP" boolean [not null, default: false, note: 'Se solicito Autorizado fuera de Presupuesto']
+  "diferido" boolean [not null, default: false]
+  "idFolioDif" text
+  "urlComplementoXml" text
+  "urlComplementoPdf" text
+  "uuidComplemento" text
+  "fecComplemento" timestamptz
+  "complementoExento" boolean [not null, default: false]
+  "complementoExentoMotivo" text
+  "complementoExentoPor" uuid
+  "fecComplementoExento" timestamptz
+
+  indexes {
+    "idEstado" [name: '"cxp_idEstado_idx"']
+    "idMovBancarios" [name: '"cxp_idMovBancarios_unico"', unique]
+    "idCxpPPD" [name: 'cxp_idcxpppd_idx']
+    `((fc)::date)` [name: 'idx_cxp_fc_date']
+  }
+}
+
+Table "cxpComentarios" [note: 'RLS: habilitado.'] {
+  "fc" timestamp [not null, default: `now()`]
+  "status" boolean [not null, default: true]
+  "uidr" text
+  "idCxpComentarios" text [pk]
+  "tipo" integer [note: '1 = Justificacion, 2 = Comentario, 3 = Razon de rechazo']
+  "comentario" text
+  "idCxP" text [not null]
+}
+
+Table "cxp_fechas_habilitadas" [note: 'RLS: habilitado.'] {
+  "fecha" date [pk]
+  "created_by" uuid [not null, default: '00000000-0000-0000-0000-000000000000']
+  "created_at" timestamp [not null, default: `now()`]
+  "cfdi" boolean [not null, default: false]
+  "autorizar" boolean [not null, default: true]
+  "dia_semana" text
+  "mes_anio" text
+
+  indexes {
+    "mes_anio" [name: 'idx_cxp_fechas_habilitadas_mes_anio']
+    ("mes_anio", "fecha") [name: 'idx_cxp_fechas_habilitadas_mes_anio_fecha']
+  }
+}
+
+Table "cxp_ppd" [note: 'Facturas con pagos diferidos RLS: habilitado.'] {
+  "idCxpPPD" text [pk]
+  "fc" timestamp [not null, default: `now()`]
+  "status" boolean [not null, default: true]
+  "uidr" uuid [not null]
+  "idProveedor" text
+  "tipoProveedor" integer [note: '1 = Proveedor, 2 = Inversionista, 3 = Comisionista']
+  "nombreProveedor" text
+  "fecCFDI" date
+  "fecSolicitud" date
+  "folio" text [not null, unique]
+  "idCategoria" text [not null]
+  "concepto" text
+  "subtotal" "double precision"
+  "total" "double precision"
+  "autorizo" uuid
+  "fecAutorizacion" timestamp
+  "montoAplicado" "double precision" [not null, default: '0']
+  "urlXLM" text [not null]
+  "urlCFDI" text [not null]
+  "nomCFDI" text [not null, default: '']
+  "numPagos" smallint [not null, default: '1', note: 'meses en los que se divide el pago de la factura']
+  "fecInicio" date [not null, note: 'Fecha de inicio del primer pago']
+}
+
+Table "facturasProveedor" [note: 'RLS: habilitado.'] {
+  "idFacturaProveedor" text [pk]
+  "fc" timestamp [not null, default: `now()`]
+  "status" boolean [not null, default: true]
+  "uidr" text
+  "estado" text
+  "idProveedor" text
+  "fecCFDI" date
+  "folio" text
+  "idCategoria" integer
+  "idClasificacion" integer
+  "concepto" text
+  "justiificacion" text
+}
+
+Table "lkr_cxp" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "estado" text
+  "nombreProveedor" text
+  "tipoProveedor" integer
+  "fecCFDI" date
+  "fecSolicitud" date
+  "folio" text
+  "nomCFDI" text
+  "parque" text
+  "nave" text
+  "concepto" text
+  "subtotal" "double precision"
+  "total" "double precision"
+  "montoAplicado" "double precision"
+  "moneda" text
+  "fecAutorizacion" timestamp
+  "fecPago" timestamp
+  "numSem" integer
+  "numAnio" integer
+  "numMes" integer
+  "rangoSemana" text
+  "ultimoComentario" text
+  "esUrgente" boolean
+  "completada" boolean
+  "tdc" boolean
+  "pagoInmediato" boolean
+  "diferido" boolean
+  "autorizadoFP" boolean
+  "tipoOperacion" smallint
+  "nomGerente" text
+  "lineaCaptura" text
+  "referencia" text
+  "fechaLimite" date
+  "cuenta" text
+  "seccion" text
+}
+
+Table "mail_avisos_rep" [note: 'Bitácora de los avisos de Complemento de Pago (REP) enviados por el cron cxp-aviso-complementos. Objeto nuevo de v2; solo lo escribe el backend (service_role). El índice único (fecha_mx, tipo, destinatario) hace cumplir la regla de negocio "máximo un correo al día por persona" incluso si el cron corre en dos instancias. RLS: habilitado.'] {
+  "id" bigint [pk, increment]
+  "fc" timestamptz [not null, default: `now()`]
+  "fecha_mx" date [not null, note: 'Día de calendario en hora de México (UTC-6) al que pertenece el aviso. Unidad del candado "uno al día".']
+  "tipo" text [not null, note: 'A quién va: proveedor (externo, aviso diario los últimos 5 días de su plazo) | solicitante (diario, misma ventana) | gerente (único, la víspera del corte del proveedor) | solicitante_bloqueo (víspera de que se le bloquee el sistema).']
+  "destinatario" text [not null]
+  "uid" uuid
+  "id_proveedor" text
+  "num_pendientes" integer [not null, default: 0]
+  "asunto" text [not null]
+  "html" text [not null]
+  "detalle" jsonb [not null, default: '[]', note: 'Arreglo de las parcialidades incluidas en el correo: idCxp, folio, proveedor, monto, fecPago.']
+  "estado" text [not null, note: 'en_curso: renglón reservado antes de enviar (evita que otra instancia mande el mismo correo). enviado: el SMTP lo aceptó. fallido: el SMTP lo rechazó o falló. omitido_sin_correo: el destinatario no tiene correo utilizable (p.ej. proveedores con el texto literal "null" en catProveedores.email).']
+  "error" text
+
+  indexes {
+    "fc" [name: 'ix_mail_avisos_rep_fc']
+    ("fecha_mx", "tipo", "destinatario") [name: 'ux_mail_avisos_rep_dia', unique]
+  }
+}
+
+Table "mail_recordatorios_aprobacion" [note: 'Bitacora de correos de recordatorio de aprobacion CxP (telemetria, append-only, solo backend). RLS: habilitado.'] {
+  "id" bigint [pk]
+  "enviado_en" timestamptz [not null, default: `now()`]
+  "uid_aprobador" uuid [not null]
+  "email" text [not null]
+  "nombre" text
+  "num_pendientes" integer [not null]
+  "asunto" text [not null]
+  "html" text [not null]
+  "solicitudes" jsonb [not null, default: '[]']
+  "estado" text [not null]
+  "error" text
+
+  indexes {
+    "enviado_en" [name: 'ix_mail_recordatorios_aprobacion_enviado']
+  }
+}
+
+Table "n8n_cxp_resumen" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "uidr" uuid
+  "estado" text
+  "idEstado" smallint
+  "nombre" text
+  "apellidos" text
+  "email" text
+  "count" bigint
+}
+
+Table "n8n_cxp_x_autorizar" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "uidGerente" text
+  "estado" text
+  "idEstado" smallint
+  "nombre" text
+  "apellidos" text
+  "email" text
+  "count" bigint
+}
+
+Table "proveedoresDocsCFDI" [note: 'RLS: habilitado.'] {
+  "fc" timestamp [not null, default: `now()`]
+  "status" boolean [not null, default: true]
+  "titulo" text
+  "descripcion" text
+  "urldoc" text
+  "idCxp" text
+  "idArchivo" text [pk]
+  "tipo" integer [note: '1 = PDF | 2 = XML']
+}
+
+Table "v_autorizaciones" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "idAutorizaciones" bigint
+  "fc" timestamp
+  "status" boolean
+  "nivelAutorizacion" smallint
+  "pantalla" text
+  "idReferencia" text
+  "uidSolicito" text
+  "justificacion" text
+  "uidAutorizo" text
+  "autorizacion" text
+  "statusAutorizacion" smallint
+  "fAutorizacion" timestamp
+  "nombre_solicitante" text
+  "nombre_autorizador" text
+}
+
+Table "v_resumenPresupuesto" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "idCategoria" text
+  "presupuestable" boolean
+  "status" boolean
+  "presupuesto_acumulado" "double precision"
+  "presupuesto_total_anual" "double precision"
+  "subtotal_gastado" "double precision"
+  "subtotal_comprometido" "double precision"
+  "total_gastado_comprometido" "double precision"
+  "dentro_presupuesto" boolean
+  "avance_total" "double precision"
+  "avance_acumulado" "double precision"
+  "avance_comprometido" "double precision"
+  "avance_vs_anual" "double precision"
+  "disponible_acumulado" "double precision"
+  "disponible_real" "double precision"
+  "disponible_anual" "double precision"
+  "transacciones_autorizadas" bigint
+  "transacciones_comprometidas" bigint
+  "promedio_mensual_gastado" "double precision"
+  "proyeccion_gasto_anual" "double precision"
+  "estado_acumulado" text
+  "estado_vs_anual" text
+  "estado_comprometido" text
+  "meses_restantes" numeric
+  "presupuesto_mensual_restante" "double precision"
+  "tipo_categoria" text
+}
+
+Table "v_resumenpresupuesto" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "idCategoria" text
+  "presupuestable" boolean
+  "status" boolean
+  "presupuesto_acumulado" "double precision"
+  "presupuesto_total_anual" "double precision"
+  "subtotal_gastado" "double precision"
+  "subtotal_comprometido" "double precision"
+  "total_gastado_comprometido" "double precision"
+  "dentro_presupuesto" boolean
+  "avance_total" "double precision"
+  "avance_acumulado" "double precision"
+  "avance_comprometido" "double precision"
+  "avance_vs_anual" "double precision"
+  "disponible_acumulado" "double precision"
+  "disponible_real" "double precision"
+  "disponible_anual" "double precision"
+  "transacciones_autorizadas" bigint
+  "transacciones_comprometidas" bigint
+  "promedio_mensual_gastado" "double precision"
+  "proyeccion_gasto_anual" "double precision"
+  "estado_acumulado" text
+  "estado_vs_anual" text
+  "estado_comprometido" text
+  "meses_restantes" numeric
+  "presupuesto_mensual_restante" "double precision"
+  "tipo_categoria" text
+}
+
+Table "catRegimenFiscal" [note: 'RLS: habilitado. Tabla de otro grupo (Catálogos de referencia) — se muestra como referencia.'] {
+  "clave" bigint [pk]
+}
+
+Table "catUsers" [note: 'RLS: habilitado. Tabla de otro grupo (Usuarios y permisos) — se muestra como referencia.'] {
+  "uid" uuid [pk, default: `gen_random_uuid()`]
+}
+
+Ref: "PresCategorias"."UAP" > "catUsers"."uid"
+Ref: "PresCategorias"."uidResponsable" > "catUsers"."uid"
+Ref: "PresDetalle"."idCategoria" > "PresCategorias"."idCategoria" [delete: restrict]
+Ref: "PresDetalle"."idPresupuesto" > "Presupuestos"."idPresupuesto" [delete: restrict]
+Ref: "PresDetalle"."uidc" > "catUsers"."uid" [delete: restrict]
+Ref: "PresDetalle"."uidm" > "catUsers"."uid"
+Ref: "Presupuestos"."uidr" > "catUsers"."uid" [delete: restrict]
+Ref: "catProveedores"."claveRegimen" > "catRegimenFiscal"."clave"
+Ref: "catProveedores_docs"."idProveedor" > "catProveedores"."idProveedor" [delete: cascade]
+Ref: "comprobantesPago"."idCxp" > "cxp"."idCxp"
+Ref: "cxp"."autorizo" > "catUsers"."uid"
+Ref: "cxp"."idCxpPPD" > "cxp_ppd"."idCxpPPD" [delete: cascade]
+Ref: "cxp"."uidr" > "catUsers"."uid"
+Ref: "cxpComentarios"."idCxP" > "cxp"."idCxp" [delete: cascade]
+Ref: "cxp_ppd"."idProveedor" > "catProveedores"."idProveedor"
+Ref: "cxp_ppd"."uidr" > "catUsers"."uid"
+Ref: "proveedoresDocsCFDI"."idCxp" > "cxp"."idCxp"

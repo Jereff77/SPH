@@ -1,0 +1,109 @@
+// Grupo: Parques y naves
+// Catálogo físico: parques (con sus KVAs de media y baja tensión) y naves (situación, etiqueta visible numNaveNAME), más las vistas v_naves y v_disponibilidad que cruzan al dueño y al ocupante vigentes.
+// GENERADO — NO EDITAR A MANO. Tablas externas aparecen solo con su PK (referencia).
+
+Table "naves" [note: 'RLS: habilitado.'] {
+  "idUser" text
+  "fc" timestamp [default: `now()`]
+  "status" boolean [default: true]
+  "idNave" text [pk]
+  "idParque" text
+  "situacion" text
+  "lote" integer [not null, default: 0]
+  "mza" integer [not null, default: 0]
+  "terreno" "double precision" [not null, default: '0']
+  "construccion" "double precision" [not null, default: '0']
+  "precio" "double precision" [not null, default: '0']
+  "fecEntrega" date
+  "numNave" integer
+  "fum" timestamp
+  "fumUser" text
+  "numNaveNAME" text
+  "Arrendada" boolean [not null, default: false]
+  "esTicket" boolean [not null, default: false]
+  "dotacionMt" numeric(12,2) [not null, default: 0, note: 'KVA de MEDIA que le corresponden a la nave por disposicion del parque.']
+  "dotacionBt" numeric(12,2) [not null, default: 0, note: 'KVA de BAJA que le corresponden a la nave por disposicion del parque, tenga o no cliente. Es capacidad reservada por diseno, NO entregada: lo entregado vive en kvasAsignados.']
+
+  indexes {
+    "idParque" [name: '"naves_idParque_idx"']
+  }
+}
+
+Table "parques" [note: 'RLS: habilitado.'] {
+  "idUser" text
+  "fc" timestamp [default: `now()`]
+  "status" boolean [default: true]
+  "idParque" text [pk]
+  "nomParque" text
+  "naves" bigint
+  "direccion" text
+  "esTicket" boolean [not null, default: false]
+  "kvasMt" numeric(12,2) [not null, default: 0, note: 'Capacidad electrica del parque en MEDIA tension (KVA). Antes se llamaba kvasAlta.']
+  "kvasBt" numeric(12,2) [not null, default: 0, note: 'Capacidad electrica del parque en BAJA tension (KVA). Antes se llamaba kvasMedia.']
+  "kvasMtDisponibles" numeric(12,2) [not null, default: 0, note: 'KVA de media tension sin asignar. Lo recalcula kva_recalcular_disponibles(); puede ser NEGATIVO si hay sobregiro.']
+  "kvasBtDisponibles" numeric(12,2) [not null, default: 0, note: 'KVA de baja tension sin asignar. Lo recalcula kva_recalcular_disponibles(); puede ser NEGATIVO si hay sobregiro.']
+  "kvasMtUtilizados" numeric(12,2) [default: `("kvasMt" - "kvasMtDisponibles")`]
+  "kvasBtUtilizados" numeric(12,2) [default: `("kvasBt" - "kvasBtDisponibles")`]
+  "idAcometida" uuid [note: 'Acometida de la que cuelga el parque. NULL si aun no se captura. La suma de capacidades de los parques de una acometida no deberia exceder la de la acometida (se valida en backend, no se bloquea).']
+  "kvasAlta" numeric(12,2) [default: `"kvasMt"`, note: 'TEMPORAL: espejo de kvasMt para el codigo viejo mientras se despliega v2.60.0. Eliminar tras el deploy.']
+  "kvasMedia" numeric(12,2) [default: `"kvasBt"`, note: 'TEMPORAL: espejo de kvasBt para el codigo viejo mientras se despliega v2.60.0. Eliminar tras el deploy.']
+  "kvasAltaDisponibles" numeric(12,2) [default: `"kvasMtDisponibles"`]
+  "kvasMediaDisponibles" numeric(12,2) [default: `"kvasBtDisponibles"`]
+  "kvasAltaUtilizados" numeric(12,2) [default: `("kvasMt" - "kvasMtDisponibles")`]
+  "kvasMediaUtilizados" numeric(12,2) [default: `("kvasBt" - "kvasBtDisponibles")`]
+  "dotacionMtNave" numeric(12,2) [not null, default: 0, note: 'KVA de MEDIA que se le dan por defecto a cada nave NUEVA de este parque.']
+  "dotacionBtNave" numeric(12,2) [not null, default: 0, note: 'KVA de BAJA que se le dan por defecto a cada nave NUEVA de este parque. Solo es la semilla: la dotacion real vive en naves.dotacionBt y se edita por nave.']
+
+  indexes {
+    "idAcometida" [name: 'ix_parques_acometida']
+  }
+}
+
+Table "v_disponibilidad" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "idNave" text
+  "idParque" text
+  "nomParque" text
+  "idPropiedad" text
+  "idInversionista" text
+  "nombre" text
+  "numNave" integer
+  "numNaveNAME" text
+  "situacion" text
+  "lote" integer
+  "mza" integer
+  "terreno" "double precision"
+  "construccion" "double precision"
+}
+
+Table "v_naves" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "idInversionista" text
+  "razonsocial" text
+  "idArrendador" text
+  "nomDescriptivo" text
+  "nomParque" text
+  "tienePdp" boolean
+  "pdpActivo" boolean
+  "idUser" text
+  "fc" timestamp
+  "status" boolean
+  "idNave" text
+  "idParque" text
+  "situacion" text
+  "lote" integer
+  "mza" integer
+  "terreno" "double precision"
+  "construccion" "double precision"
+  "precio" "double precision"
+  "fecEntrega" date
+  "numNave" integer
+  "fum" timestamp
+  "fumUser" text
+  "numNaveNAME" text
+}
+
+Table "kvaAcometidas" [note: 'Acometida electrica: la fuente fisica contratada con CFE (capacidad en media y baja tension). Alimenta a uno o varios parques. Objeto nuevo v2; solo backend (service_role). RLS: habilitado. Tabla de otro grupo (KVAs (energía eléctrica)) — se muestra como referencia.'] {
+  "idAcometida" uuid [pk, default: `gen_random_uuid()`]
+}
+
+Ref: "naves"."idParque" > "parques"."idParque" [delete: cascade]
+Ref: "parques"."idAcometida" > "kvaAcometidas"."idAcometida"

@@ -1,0 +1,43 @@
+// Grupo: Auditoría
+// Bitácora de cambios con diff antes/después y actor tomado del JWT (auditoria, llenada por triggers) y la bitácora vieja de v1 (actividad), conservada mientras v1 viva.
+// GENERADO — NO EDITAR A MANO. Tablas externas aparecen solo con su PK (referencia).
+
+Table "actividad" [note: 'RLS: habilitado.'] {
+  "id" bigint [pk]
+  "fc" timestamp [not null, default: `now()`]
+  "uid" text
+  "correo" text
+  "entorno" smallint
+  "logeado" boolean
+  "resolucion" text
+  "pantalla" text
+  "widget" text
+  "nomwidget" text
+  "comentario" text
+  "p" text
+  "version" text
+}
+
+Table "auditoria" [note: 'Bitácora de auditoría v2 (trazabilidad antes/después). Se llena por triggers (fn_auditoria). No confundir con `actividad` (bitácora de v1). RLS: habilitado.'] {
+  "id" bigint [pk]
+  "fc" timestamptz [not null, default: `now()`]
+  "uid" text
+  "origen" smallint [not null, default: 3]
+  "entidad" text [not null]
+  "id_entidad" text
+  "accion" text [not null]
+  "cambios" jsonb
+  "registro_anterior" jsonb
+  "registro_nuevo" jsonb
+  "comentario" text
+
+  indexes {
+    ("entidad", "id_entidad") [name: 'idx_auditoria_entidad']
+    "fc" [name: 'idx_auditoria_fc']
+    "uid" [name: 'idx_auditoria_uid']
+  }
+}
+
+
+
+

@@ -1,0 +1,133 @@
+// Grupo: KVAs (energía eléctrica)
+// Administración de KVA por nave: acometidas CFE, asignaciones (vendidos/rentados), devoluciones con documento, expediente de documentos por nave y plantillas versionadas de documentos.
+// GENERADO — NO EDITAR A MANO. Tablas externas aparecen solo con su PK (referencia).
+
+Table "kvaAcometidas" [note: 'Acometida electrica: la fuente fisica contratada con CFE (capacidad en media y baja tension). Alimenta a uno o varios parques. Objeto nuevo v2; solo backend (service_role). RLS: habilitado.'] {
+  "idAcometida" uuid [pk, default: `gen_random_uuid()`]
+  "nombre" text [not null]
+  "tensionKv" numeric(6,2)
+  "capacidadMt" numeric(12,2) [not null, default: 0]
+  "capacidadBt" numeric(12,2) [not null, default: 0]
+  "folioCfe" text
+  "notas" text
+  "status" boolean [not null, default: true]
+  "uidr" uuid
+  "fc" timestamptz [not null, default: `now()`]
+}
+
+Table "kvaDevoluciones" [note: 'Acredita con documento que unos KVA VENDIDOS regresaron al parque. Mientras no exista, la nave no se puede liberar. Objeto nuevo v2; solo backend (service_role). RLS: habilitado.'] {
+  "idDevolucion" uuid [pk, default: `gen_random_uuid()`]
+  "idKvas" uuid [not null]
+  "cantidad" numeric(12,2) [not null]
+  "fechaDevolucion" date [not null, default: `CURRENT_DATE`]
+  "documento" text [not null]
+  "urldoc" text [not null]
+  "observaciones" text
+  "uidValida" uuid
+  "status" boolean [not null, default: true]
+  "uidr" uuid
+  "fc" timestamptz [not null, default: `now()`]
+
+  indexes {
+    "idKvas" [name: 'ix_kvadevoluciones_kvas']
+  }
+}
+
+Table "kvaNaveDocs" [note: 'Expediente de documentos de KVA de una nave (contratos, cartas de compra de KVA, actas de devolucion). Baja logica con motivo. RLS: habilitado.'] {
+  "idDoc" uuid [pk, default: `gen_random_uuid()`]
+  "idNave" text [not null, note: 'Nave duena del expediente. Los documentos se cuelgan de la NAVE, no de una asignacion concreta: un mismo contrato suele cubrir baja y media.']
+  "idParque" text
+  "titulo" text [not null]
+  "descripcion" text
+  "urldoc" text [not null, note: 'Ruta dentro del bucket PRIVADO kvaDocs (prefijo naves/<idNave>/). Nunca una URL publica: el backend firma la URL al leer.']
+  "status" boolean [not null, default: true, note: 'false = dado de baja. Se conserva la fila y el archivo para la trazabilidad.']
+  "motivoBaja" text
+  "uidr" uuid
+  "fc" timestamptz [not null, default: `now()`]
+
+  indexes {
+    ("idNave", "fc") [name: 'ix_kvanavedocs_nave_fc']
+  }
+}
+
+Table "kvaPlantillaVersiones" [note: 'Versiones INMUTABLES de una plantilla (una fila por guardado). Trigger prohibe UPDATE y DELETE. RLS: habilitado.'] {
+  "idPlantilla" uuid [not null]
+  "version" integer [not null]
+  "contenido" jsonb [not null]
+  "nota" text
+  "uidr" uuid [not null]
+  "fc" timestamptz [not null, default: `now()`]
+
+  indexes {
+    ("idPlantilla", "version") [pk]
+  }
+}
+
+Table "kvaPlantillas" [note: 'Cabecera de las plantillas de documentos de KVA (machotes). El texto vive en kvaPlantillaVersiones (inmutable). Baja logica con motivo. Solo la lee/escribe el backend (service_role). RLS: habilitado.'] {
+  "idPlantilla" uuid [pk, default: `gen_random_uuid()`]
+  "tipo" text [not null, note: 'ASIGNACION_CARGA | DEVOLUCION.']
+  "nombre" text [not null]
+  "descripcion" text
+  "versionActual" integer [not null, default: 1, note: 'Numero de la version vigente en kvaPlantillaVersiones. Sirve de bloqueo optimista al guardar.']
+  "status" boolean [not null, default: true]
+  "motivoBaja" text
+  "uidr" uuid [not null]
+  "fc" timestamptz [not null, default: `now()`]
+  "fumUser" uuid
+  "fum" timestamptz
+
+  indexes {
+    "tipo" [name: 'ix_kvaplantillas_tipo_vivas']
+    ("tipo", `lower(btrim(nombre))`) [name: 'ux_kvaplantillas_nombre_vivo', unique]
+  }
+}
+
+Table "kvasAsignados" [note: 'RLS: habilitado.'] {
+  "idKvas" uuid [pk, default: `gen_random_uuid()`]
+  "fc" timestamp [not null, default: `now()`]
+  "status" boolean [not null, default: true]
+  "uidr" uuid [not null]
+  "idNave" text [not null]
+  "cantKvas" numeric(12,2) [not null, default: 0]
+  "tipoTension" smallint [note: 'DEPRECADA (2026-08-03): sustituida por nivel. Se elimina en la migracion F1b, tras desplegar el codigo corregido.']
+  "tipoContrato" smallint [note: 'DEPRECADA (2026-08-03): sustituida por figura. Se elimina en la migracion F1b.']
+  "idParque" text [not null]
+  "nivel" text [not null, note: 'Nivel de tension del KVA asignado: MT = media, BT = baja. Sustituye al smallint tipoTension (sin catalogo y con convencion invertida entre el trigger y el codigo v2).']
+  "figura" text [not null, note: 'Bajo que figura se entrego el KVA: VENTA (se va con la nave; solo regresa al parque con devolucion acreditada) o RENTA (regresa solo al cerrar el vinculo). Sustituye al smallint tipoContrato.']
+  "etapa" text [not null, default: 'ASIGNADO', note: 'Etapa del tramite: COMPROMETIDO (apartado, caduca a 10 dias) o ASIGNADO (ya hay contrato con CFE). POR_ASIGNAR se elimino en F5c: eso ahora es naves.dotacion*.']
+  "contratoCfe" text [note: 'Numero de servicio/contrato de CFE del usuario final. Es lo que hace real la etapa ASIGNADO.']
+  "fechaContratoCfe" date
+  "idPropiedad" text
+  "idNavArrend" text
+  "cantDevuelta" numeric(12,2) [not null, default: 0, note: 'KVA ya devueltos al parque y acreditados con documento. Lo mantiene el trigger de kvaDevoluciones; NO se escribe a mano.']
+  "motivoBaja" text
+  "motivoAjuste" text [note: 'Por que se redujo la cantidad de una VENTA o se cambio su figura a RENTA. Obligatorio en esos dos casos: ambos hacen que la nave deje de estar bloqueada por el candado de devolucion sin que haya documento. Se guarda en la fila para que fn_auditoria lo registre junto al cambio que lo motivo.']
+  "venceCompromiso" timestamptz [note: 'Momento exacto en que caduca un COMPROMETIDO (10 dias desde que se aparto, renovable). El cron horario avisa a 3 dias y a 4 horas, y al vencer BORRA la fila avisando que se liberaron. NULL en cualquier otra etapa.']
+  "avisoPrevio" timestamptz [note: 'Cuando se envio el correo de "vence en 3 dias". NULL = no enviado. Se limpia al renovar.']
+  "avisoFinal" timestamptz [note: 'Cuando se envio el correo de "en 4 horas se elimina". NULL = no enviado. Se limpia al renovar.']
+
+  indexes {
+    "venceCompromiso" [name: 'ix_kvasasignados_compromisos']
+    "idNave" [name: 'ix_kvasasignados_nave']
+    ("idParque", "nivel") [name: 'ix_kvasasignados_parque']
+  }
+}
+
+Table "catUsers" [note: 'RLS: habilitado. Tabla de otro grupo (Usuarios y permisos) — se muestra como referencia.'] {
+  "uid" uuid [pk, default: `gen_random_uuid()`]
+}
+
+Table "naves" [note: 'RLS: habilitado. Tabla de otro grupo (Parques y naves) — se muestra como referencia.'] {
+  "idNave" text [pk]
+}
+
+Table "parques" [note: 'RLS: habilitado. Tabla de otro grupo (Parques y naves) — se muestra como referencia.'] {
+  "idParque" text [pk]
+}
+
+Ref: "kvaDevoluciones"."idKvas" > "kvasAsignados"."idKvas" [delete: restrict]
+Ref: "kvaNaveDocs"."idNave" > "naves"."idNave"
+Ref: "kvaPlantillaVersiones"."idPlantilla" > "kvaPlantillas"."idPlantilla" [delete: restrict]
+Ref: "kvasAsignados"."idNave" > "naves"."idNave"
+Ref: "kvasAsignados"."idParque" > "parques"."idParque" [delete: restrict]
+Ref: "kvasAsignados"."uidr" > "catUsers"."uid"

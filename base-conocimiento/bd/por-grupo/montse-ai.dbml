@@ -1,0 +1,43 @@
+// Grupo: Montse AI (asistente de Ventas)
+// Asistente conversacional sobre los datos del ERP (Ventas > Reportes): sesiones (iaSesiones) y mensajes (iaConversaciones). Distinto del Agente de IA de Soporte (v2_soporte_*).
+// GENERADO — NO EDITAR A MANO. Tablas externas aparecen solo con su PK (referencia).
+
+Table "iaConversaciones" [note: 'RLS: habilitado.'] {
+  "uuid" uuid [pk, default: `gen_random_uuid()`]
+  "fc" timestamp [not null, default: `now()`]
+  "uid_usuario" uuid [not null]
+  "pregunta" text [not null]
+  "respuesta" text [not null]
+  "bloqueado" boolean [not null, default: false]
+  "tokens_entrada" integer
+  "tokens_salida" integer
+  "calificacion" smallint
+  "comentario" text
+  "session_id" uuid
+  "sql_generado" text
+  "razonamiento" text
+  "grafico_json" jsonb
+
+  indexes {
+    "fc" [name: '"iaConversaciones_fc_idx"']
+    "session_id" [name: '"iaConversaciones_session_id_idx"']
+    "uid_usuario" [name: '"iaConversaciones_uid_usuario_idx"']
+  }
+}
+
+Table "iaSesiones" [note: 'RLS: habilitado.'] {
+  "uuid" uuid [pk, default: `gen_random_uuid()`]
+  "fc" timestamp [not null, default: `now()`]
+  "uid_usuario" uuid [not null]
+  "titulo" text
+  "status" boolean [not null, default: true]
+
+  indexes {
+    "fc" [name: '"iaSesiones_fc_idx"']
+    "uid_usuario" [name: '"iaSesiones_uid_usuario_idx"']
+  }
+}
+
+
+
+Ref: "iaConversaciones"."session_id" > "iaSesiones"."uuid"

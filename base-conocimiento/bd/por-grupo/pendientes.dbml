@@ -1,0 +1,28 @@
+// Grupo: Pendientes (tablero del proyecto)
+// Tablero de pendientes del proyecto: destino único de la deuda técnica, bugs conocidos y mejoras (pantalla solo para soporte).
+// GENERADO — NO EDITAR A MANO. Tablas externas aparecen solo con su PK (referencia).
+
+Table "dev_pendientes" [note: 'Tablero de pendientes del proyecto: destino UNICO de todo trabajo pendiente (deuda tecnica, bug conocido, mejora, modulo nuevo, peticion de negocio, decision abierta). Objeto nuevo de v2; solo lo escribe el backend (service_role) y solo lo ve personal con catUsers.isSupport. Los archivos DEUDA.md quedan congelados como historico de solo lectura: el estado vigente es el de la fila. RLS: habilitado.'] {
+  "id" bigint [pk, increment, note: 'Folio corto del pendiente. Es el numero con el que se le nombra en una conversacion.']
+  "titulo" text [not null, note: 'El problema afirmado en lenguaje de negocio, no un identificador. Bien: "Cualquier usuario autenticado puede concederse permisos". Mal: "P0-3".']
+  "descripcion" text [note: 'El QUE y el POR QUE, con evidencia concreta (archivo:linea, tabla, cifras reales) y, si se difirio, POR QUE se difirio. La fila debe bastarse sola: si hay que abrir otro archivo para entenderla, esta mal escrita.']
+  "notas" text [note: 'El arreglo propuesto y las trampas al implementarlo. Es lo que ahorra rehacer el analisis la proxima vez.']
+  "origen" text [note: 'Traza al analisis largo (DEUDA.md P0-1, contexto.md seccion 9, Sesion YYYY-MM-DD, quien lo pidio). Sirve para LEER el detalle, nunca para saber el ESTADO.']
+  "tipo" text [not null, default: 'deuda_tecnica', note: 'modulo_nuevo (exige gate de diseno) | mejora | bug | deuda_tecnica | seguridad | datos.']
+  "urgencia" text [not null, default: 'p2', note: 'p0 critica (se atiende ya) | p1 alta | p2 media | p3 cuando se pueda. Si todo es p0, nada es p0.']
+  "estado" text [not null, default: 'propuesto', note: 'propuesto | aprobado | en_curso | bloqueado | terminado | descartado. "bloqueado" es la etiqueta mas util: separa "no lo hemos hecho" de "no lo podemos hacer todavia" (espera una decision, un tercero u otro pendiente).']
+  "modulo" text [note: 'Modulo de negocio al que pertenece. Texto libre a proposito (sin FK a catalogo).']
+  "version_resuelto" text [note: 'SemVer en el que se resolvio (cierra el circulo con v2_changelog).']
+  "resuelto_at" timestamptz [note: 'Se sella al pasar a terminado/descartado y se LIMPIA al reabrir (lo hace el backend, no a mano): si no, un reabierto seguiria contando como resuelto.']
+  "fc" timestamptz [not null, default: `now()`]
+  "fm" timestamptz [not null, default: `now()`]
+  "creadoPor" uuid
+
+  indexes {
+    ("estado", "urgencia", "id") [name: 'ix_dev_pendientes_listado']
+  }
+}
+
+
+
+

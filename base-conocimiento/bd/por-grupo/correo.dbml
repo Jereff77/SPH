@@ -1,0 +1,59 @@
+// Grupo: Correo (buzón de facturas)
+// Buzón IMAP/SMTP del ERP: cuentas, mensajes y adjuntos. Lo usan CxP (facturas) y Soporte a Inquilinos (cuenta designada).
+// GENERADO — NO EDITAR A MANO. Tablas externas aparecen solo con su PK (referencia).
+
+Table "correo_adjuntos" [note: 'RLS: habilitado.'] {
+  "id" uuid [pk, default: `gen_random_uuid()`]
+  "idMensaje" uuid [not null]
+  "filename" text
+  "url" text
+  "contentType" text
+  "tamano" bigint
+  "fc" timestamp [not null, default: `now()`]
+}
+
+Table "correo_cuentas" [note: 'RLS: habilitado.'] {
+  "id" uuid [pk, default: `gen_random_uuid()`]
+  "nombre" text
+  "email" text [not null]
+  "imapHost" text [not null]
+  "imapPort" integer [not null, default: 993]
+  "smtpHost" text [not null]
+  "smtpPort" integer [not null, default: 465]
+  "usuario" text [not null]
+  "passwordCifrada" text [not null]
+  "activo" boolean [not null, default: true]
+  "ultimoUidSync" jsonb [not null, default: `'{}'`]
+  "fc" timestamp [not null, default: `now()`]
+  "uidr" uuid
+}
+
+Table "correo_mensajes" [note: 'RLS: habilitado.'] {
+  "id" uuid [pk, default: `gen_random_uuid()`]
+  "idCuenta" uuid [not null]
+  "messageId" text
+  "conversationId" text
+  "fromEmail" text
+  "toEmail" text
+  "cc" text
+  "subject" text
+  "bodyText" text
+  "bodyHtml" text
+  "fecha" timestamptz
+  "tipo" text [not null, default: 'received']
+  "folder" text
+  "leido" boolean [not null, default: false]
+  "tieneAdjuntos" boolean [not null, default: false]
+  "fc" timestamp [not null, default: `now()`]
+
+  indexes {
+    ("idCuenta", "messageId") [unique]
+    ("idCuenta", "conversationId") [name: 'correo_mensajes_conv_idx']
+    ("idCuenta", "fecha") [name: 'correo_mensajes_fecha_idx']
+  }
+}
+
+
+
+Ref: "correo_adjuntos"."idMensaje" > "correo_mensajes"."id" [delete: cascade]
+Ref: "correo_mensajes"."idCuenta" > "correo_cuentas"."id" [delete: cascade]

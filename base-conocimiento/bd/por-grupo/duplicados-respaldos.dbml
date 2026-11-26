@@ -1,0 +1,363 @@
+// Grupo: Duplicados y respaldos
+// Copias y respaldos de desarrollo: las tablas cuyo COMMENT dice «This is a duplicate of …» y las vistas old/respaldo/backup/versión paralela que OBSOLESCENCIA-BD.md (§2) lista como candidatas a limpieza. Confirmar que nadie las lee antes de eliminarlas.
+// GENERADO — NO EDITAR A MANO. Tablas externas aparecen solo con su PK (referencia).
+
+Enum "Area" {
+  "Modulo"
+  "Opcion"
+}
+
+Enum "Modulos" {
+  "Arrendatarios"
+  "Comisiones"
+  "Configuraciones"
+  "CRM"
+  "Cuentas por Pagar"
+  "Fideicomiso"
+  "Inversionistas"
+  "Parques"
+  "Correo"
+}
+
+Enum "arrePdpVigente" {
+  "Si"
+  "3 Meses"
+  "2 Meses"
+  "1 Mes"
+  "No"
+}
+
+Enum "mesGratis" {
+  "No"
+  "Si"
+  "Medio"
+}
+
+Enum "statusTicket" {
+  "Abierto"
+  "En Proceso"
+  "Cerrado"
+}
+
+Enum "tipoConceptos" {
+  "Tipo"
+  "Concepto"
+  "subConcepto"
+}
+
+Table "arrePdp_duplicate" [note: 'This is a duplicate of arrePdp RLS: habilitado.'] {
+  "idArrePdp" text [pk]
+  "uid" uuid
+  "fc" timestamptz [not null, default: `now()`]
+  "status" boolean [default: true]
+  "idArrendador" text [not null]
+  "idNavArrend" text [not null]
+  "fecInicio" date
+  "plazo" smallint
+  "deposito" "double precision"
+  "precioM2" real
+  "construccionM2" real
+  "rtaBase" "double precision"
+  "INPC" "double precision" [not null, default: '0']
+  "INPCPlus" "double precision" [not null, default: '0']
+  "pm2Admin" "double precision" [not null, default: '0']
+  "pm2Mtto" "double precision" [not null, default: '0']
+  "pm2Vig" "double precision" [not null, default: '0']
+  "fecFin" date
+  "vigente" boolean [default: true]
+  "Moneda" text [not null, default: 'MXN']
+  "mesGracia" jsonb [not null, default: `'{"renta": 0.0, "vigilancia": 0.0, "mantenimiento"`, note: 'meses de gracia']
+  "arrePdpVigente" "arrePdpVigente" [not null, default: 'Si']
+}
+
+Table "catCategorias_duplicate" [note: 'This is a duplicate of catCategorias RLS: habilitado.'] {
+  "idCategoria" bigint [pk]
+  "nombre" text [not null]
+  "clasificacion" text
+  "fc" timestamp [not null, default: `now()`]
+  "status" boolean [not null, default: true]
+}
+
+Table "catFacturas_05112025" [note: 'This is a duplicate of catFacturas RLS: habilitado.'] {
+  "idFactura" text [pk]
+  "status" boolean [not null, default: true]
+  "fc" timestamp [not null, default: `now()`]
+  "folioCFDI" text
+  "fecCFDI" timestamp
+  "totalCFDI" "double precision"
+  "subtotalCFDI" "double precision"
+  "moneda" text
+  "rfcEmisor" text
+  "nombreEmisor" text
+  "regimenFiscal" integer
+  "descripcion" text
+  "idInversionista" text
+  "nomDescriptivo" text
+  "idRGdet" text
+  "uidr" text [note: 'Usuario que registro']
+  "fum" timestamp
+  "aplicada" boolean [not null, default: false]
+  "anio" integer [default: 2024]
+  "idRAdet" text
+  "uuidCFDI" text [not null, default: '', note: 'id factura']
+  "selloSAT" text
+  "noCertificadoSAT" text
+  "mesFactura" smallint [not null]
+  "anioCFDI" smallint [not null]
+  "concepto" text [not null, default: '']
+  "manual" boolean [not null, default: false, note: 'True = La factura fue cargada por un usuario | False = La factura fue cargada por el bot']
+}
+
+Table "catFacturas_NoCargadas" [note: 'This is a duplicate of catFacturas RLS: habilitado.'] {
+  "idFactura" bigint [pk]
+  "status" boolean [not null, default: true]
+  "fc" timestamp [not null, default: `now()`]
+  "folioCFDI" text
+  "fecCFDI" timestamp
+  "totalCFDI" "double precision"
+  "subtotalCFDI" "double precision"
+  "moneda" text
+  "rfcEmisor" text
+  "nombreEmisor" text
+  "regimenFiscal" integer
+  "descripcion" text
+  "idInversionista" text
+  "nomDescriptivo" text
+  "idRGdet" text
+  "uidr" text [note: 'Usuario que registro']
+  "fum" timestamp
+  "aplicada" boolean [not null, default: false]
+  "anio" integer [default: 2024]
+  "idRAdet" text
+  "uuidCFDI" text [not null, default: '', note: 'id factura']
+  "selloSAT" text
+  "noCertificadoSAT" text
+  "mesFactura" smallint [not null]
+  "anioCFDI" smallint [not null]
+  "error" text
+}
+
+Table "leads_duplicate" [note: 'This is a duplicate of leads RLS: habilitado.'] {
+  "id" uuid [pk, default: `gen_random_uuid()`]
+  "uidr" uuid [not null, default: '896f01e5-283f-4bdb-b3f3-11381adedb30']
+  "status" boolean [not null, default: true]
+  "fc" timestamp [not null, default: `now()`]
+  "nombreLead" text
+  "telefono" text
+  "correo" text
+  "idInmobiliaria" uuid
+  "fechaContacto" timestamp [default: `now()`]
+  "fechaRegistro" timestamp [default: `now()`]
+  "mensaje" text
+  "uidRC" uuid [note: 'Responsable comercial']
+  "idEtapa" bigint
+  "idOrigen" bigint [not null, default: '0']
+  "idTipoCliente" bigint [not null, default: '0']
+  "idTipoOperacion" bigint [default: '0']
+  "idTipoVenta" bigint
+  "Etapa" text
+  "Origen" text
+  "tipoCliente" text
+  "tipoOperacion" text
+  "tipoVenta" text
+  "nomRC" text [default: 'Sin asignar']
+  "valor" "double precision" [default: '0']
+  "Aprobado" boolean [default: false, note: 'marca los leads que son aprobados para estar con los asesores']
+  "idAsesorInm" uuid
+}
+
+Table "v_pdpdetalle2" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "anio" numeric
+  "mes" numeric
+  "fecha" date
+  "pago_fecha" date
+  "idPdp" text
+  "idPdpDet" text
+  "idInversionista" text
+  "esTicket" boolean
+  "idParque" text
+  "nomParque" text
+  "idNave" text
+  "idPropiedad" text
+  "numPago" integer
+  "tipoPago" text
+  "razonsocial" text
+  "nompropiedad" text
+  "pdpactivo" boolean
+  "montoTotal" "double precision"
+  "suma_monto" "double precision"
+  "construccion" "double precision"
+  "terreno" "double precision"
+  "ticket" "double precision"
+  "suma_pago_monto" "double precision"
+  "balance" "double precision"
+  "avance" numeric
+  "pago_vencido" boolean
+  "dias_vencimiento" integer
+}
+
+Table "v_pdpdetalle_old" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "anio" numeric
+  "mes" numeric
+  "fecha" date
+  "pago_fecha" date
+  "idPdp" text
+  "idInversionista" text
+  "idNave" text
+  "idPropiedad" text
+  "numPago" integer
+  "tipoPago" text
+  "razonsocial" text
+  "nompropiedad" text
+  "pdpactivo" boolean
+  "suma_monto" "double precision"
+  "construccion" "double precision"
+  "terreno" "double precision"
+  "ticket" "double precision"
+  "suma_pago_monto" "double precision"
+  "balance" "double precision"
+  "pago_vencido" boolean
+  "dias_vencimiento" integer
+}
+
+Table "v_pdpdetalletotales_2" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "mes" numeric
+  "anio" numeric
+  "suma_monto" "double precision"
+  "tereno" "double precision"
+  "construccion" "double precision"
+}
+
+Table "v_rentascombinadas_respaldo" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "uidr" text
+  "idPropiedad" text
+  "rentaActiva" boolean
+  "precioM2" "double precision"
+  "fechaInicio" date
+  "fechaFin" date
+  "duracionRenta" integer
+  "uid" text
+  "fc" timestamp
+  "status" boolean
+  "numPago" integer
+  "fecha" date
+  "monto" "double precision"
+  "statusPago" boolean
+  "razonRetencion" text
+  "compCFDI" text
+  "compTransf" text
+  "mes" numeric
+  "nomDescriptivo" text
+  "construccion" "double precision"
+  "idInversionista" text
+  "razonsocial" text
+  "comentarios" text
+  "subtotalFactura" "double precision"
+  "subtotalComprobante" "double precision"
+  "concepto" text
+  "sumatoriaMeses" "double precision"
+  "sumatoriaPagos" "double precision"
+  "balance" "double precision"
+  "balanceMes" "double precision"
+  "comentariosPago" text
+  "fechaPago" date
+  "comentariosFactura" text
+  "fechaFactura" timestamp
+  "nombreCompleto" text
+  "sumaTotalSubtotal" "double precision"
+  "yearExtraido" numeric
+  "totalMontoPropiedad" "double precision"
+  "totalPagoPropiedad" "double precision"
+  "balancePropiedad" "double precision"
+  "totalMontoFiltrado" "double precision"
+  "totalPagoFiltrado" "double precision"
+  "balanceFiltrado" "double precision"
+  "tipo_renta" text
+  "comision" real
+  "tasaIVA" "double precision"
+  "estadoRenta" integer
+  "idRAdet" text
+  "idRtaA" text
+  "idRGdet" text
+  "idRtaG" text
+}
+
+Table "v_resumenPresupuesto_backup_20250820" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "idCategoria" text
+  "presupuesto" "double precision"
+  "subtotal" "double precision"
+  "avance" "double precision"
+}
+
+Table "vista_pdpdetalle" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "mes" numeric
+  "anio" numeric
+  "fecha" date
+  "pago_fecha" date
+  "validado_fecha" date
+  "idPdp" text
+  "idInversionista" text
+  "idNave" text
+  "idPropiedad" text
+  "numPago" integer
+  "razonsocial" text
+  "nompropiedad" text
+  "pdpactivo" boolean
+  "suma_monto" "double precision"
+  "suma_pago_monto" "double precision"
+  "suma_validado_monto" "double precision"
+  "balance" "double precision"
+}
+
+Table "arrenPropiedades" [note: 'Propiedades arrendadas RLS: habilitado. Tabla de otro grupo (Arrendatarios (rentas y cobranza)) — se muestra como referencia.'] {
+  "idNavArrend" text [pk]
+}
+
+Table "catAsesoresInm" [note: 'RLS: habilitado. Tabla de otro grupo (Clientes (padrón)) — se muestra como referencia.'] {
+  "id" uuid [pk, default: `gen_random_uuid()`]
+}
+
+Table "catInmobiliarias" [note: 'RLS: habilitado. Tabla de otro grupo (Clientes (padrón)) — se muestra como referencia.'] {
+  "idInmobiliaria" uuid [pk, default: `gen_random_uuid()`]
+}
+
+Table "catUsers" [note: 'RLS: habilitado. Tabla de otro grupo (Usuarios y permisos) — se muestra como referencia.'] {
+  "uid" uuid [pk, default: `gen_random_uuid()`]
+}
+
+Table "crm_Etapas" [note: 'etapas del cliente RLS: habilitado. Tabla de otro grupo (CRM / Leads (stub en v2)) — se muestra como referencia.'] {
+  "id" bigint [pk]
+}
+
+Table "crm_Origen" [note: 'RLS: habilitado. Tabla de otro grupo (CRM / Leads (stub en v2)) — se muestra como referencia.'] {
+  "id" bigint [pk]
+}
+
+Table "crm_tipoCliente" [note: 'RLS: habilitado. Tabla de otro grupo (CRM / Leads (stub en v2)) — se muestra como referencia.'] {
+  "id" bigint [pk]
+}
+
+Table "crm_tipoOperaciones" [note: 'RLS: habilitado. Tabla de otro grupo (CRM / Leads (stub en v2)) — se muestra como referencia.'] {
+  "id" bigint [pk]
+}
+
+Table "crm_tipoVenta" [note: 'RLS: habilitado. Tabla de otro grupo (CRM / Leads (stub en v2)) — se muestra como referencia.'] {
+  "id" bigint [pk]
+}
+
+Table "inversionista" [note: 'RLS: habilitado. Tabla de otro grupo (Clientes (padrón)) — se muestra como referencia.'] {
+  "idInversionista" text [pk]
+}
+
+Ref: "arrePdp_duplicate"."idArrendador" > "inversionista"."idInversionista"
+Ref: "arrePdp_duplicate"."idNavArrend" > "arrenPropiedades"."idNavArrend" [delete: cascade]
+Ref: "arrePdp_duplicate"."uid" > "catUsers"."uid"
+Ref: "leads_duplicate"."idAsesorInm" > "catAsesoresInm"."id" [delete: restrict]
+Ref: "leads_duplicate"."idEtapa" > "crm_Etapas"."id" [delete: restrict]
+Ref: "leads_duplicate"."idInmobiliaria" > "catInmobiliarias"."idInmobiliaria" [delete: restrict]
+Ref: "leads_duplicate"."idOrigen" > "crm_Origen"."id"
+Ref: "leads_duplicate"."idTipoCliente" > "crm_tipoCliente"."id"
+Ref: "leads_duplicate"."idTipoOperacion" > "crm_tipoOperaciones"."id"
+Ref: "leads_duplicate"."idTipoVenta" > "crm_tipoVenta"."id"
+Ref: "leads_duplicate"."uidRC" > "catUsers"."uid"
+Ref: "leads_duplicate"."uidr" > "catUsers"."uid"

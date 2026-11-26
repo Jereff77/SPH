@@ -1,0 +1,170 @@
+// Grupo: Usuarios y permisos
+// Usuarios de la app (catUsers, con su perfil), claves de permiso (segModulos), permisos por usuario (segModulosUsuarios), plantillas de permisos e invitaciones de registro. crm_responsableComercial es el responsable comercial que se asigna a un usuario.
+// GENERADO — NO EDITAR A MANO. Tablas externas aparecen solo con su PK (referencia).
+
+Enum "Area" {
+  "Modulo"
+  "Opcion"
+}
+
+Enum "Modulos" {
+  "Arrendatarios"
+  "Comisiones"
+  "Configuraciones"
+  "CRM"
+  "Cuentas por Pagar"
+  "Fideicomiso"
+  "Inversionistas"
+  "Parques"
+  "Correo"
+}
+
+Enum "arrePdpVigente" {
+  "Si"
+  "3 Meses"
+  "2 Meses"
+  "1 Mes"
+  "No"
+}
+
+Enum "mesGratis" {
+  "No"
+  "Si"
+  "Medio"
+}
+
+Enum "statusTicket" {
+  "Abierto"
+  "En Proceso"
+  "Cerrado"
+}
+
+Enum "tipoConceptos" {
+  "Tipo"
+  "Concepto"
+  "subConcepto"
+}
+
+Table "catUsers" [note: 'RLS: habilitado.'] {
+  "uid" uuid [pk, default: `gen_random_uuid()`]
+  "fc" timestamp [not null, default: `now()`]
+  "status" boolean [not null, default: false]
+  "nombre" text
+  "apellidos" text
+  "email" text
+  "telefono" text
+  "idPerfil" smallint [not null]
+  "isSupport" boolean [not null, default: false]
+  "img" text
+  "uidSupervisor" text [default: '']
+  "nomCompleto" text [note: 'nombre  completo']
+  "prueba" text
+  "rol" text
+  "fechaBanneo" timestamp [note: 'Fecha y hora en que se aplicó el banneo al usuario. NULL si el usuario no está baneado.']
+  "infoBanneo" jsonb [note: 'Información completa del historial de banneos en formato JSON. Incluye todos los movimientos, fechas, admins, motivos, etc. NULL significa que nunca ha sido baneado.']
+}
+
+Table "crm_responsableComercial" [note: 'RLS: habilitado.'] {
+  "uid" uuid [pk]
+  "id" integer [not null, unique]
+}
+
+Table "perfil" [note: 'RLS: habilitado.'] {
+  "idUser" text
+  "fc" timestamp [default: `now()`]
+  "status" boolean [default: true]
+  "nivel" smallint [pk]
+  "nomPerfil" text
+}
+
+Table "segDetallesPlantilla" [note: 'RLS: habilitado.'] {
+  "idDetalle" uuid [pk, default: `gen_random_uuid()`]
+  "fc" timestamptz [default: `now()`]
+  "status" boolean [not null, default: true]
+  "idPlantilla" uuid [not null]
+  "modulo" text [not null]
+  "seccion" text [not null]
+  "area" text
+  "acceso" boolean [not null, default: false]
+  "clave" smallint
+
+  indexes {
+    ("idPlantilla", "modulo", "seccion", "area") [unique]
+    "acceso" [name: 'idx_segdetalles_acceso']
+    "modulo" [name: 'idx_segdetalles_modulo']
+    "idPlantilla" [name: 'idx_segdetalles_plantilla']
+    "status" [name: 'idx_segdetalles_status']
+  }
+}
+
+Table "segModulos" [note: 'Modulos de la plataforma RLS: habilitado.'] {
+  "idsegModulos" uuid [pk, default: `gen_random_uuid()`]
+  "fc" timestamptz [not null, default: `now()`]
+  "modulo" "Modulos" [not null]
+  "seccion" text [not null]
+  "area" text
+  "clave" smallint [not null, unique, default: '0']
+}
+
+Table "segModulosUsuarios" [note: 'Permisos por usuario RLS: habilitado.'] {
+  "idsegModulos" uuid [pk, default: `gen_random_uuid()`]
+  "fc" timestamptz [not null, default: `now()`]
+  "modulo" text [not null]
+  "seccion" text [not null]
+  "area" text
+  "uid" uuid [not null, note: 'Usuario']
+  "acceso" boolean [not null, default: false, note: 'determina si tiene acceso o no a la seccion']
+  "clave" smallint
+}
+
+Table "segPlantillasPermisos" [note: 'RLS: habilitado.'] {
+  "idPlantilla" uuid [pk, default: `gen_random_uuid()`]
+  "fc" timestamptz [default: `now()`]
+  "status" boolean [not null, default: true]
+  "nombrePlantilla" text [not null, unique]
+  "descripcion" text
+  "uidCreador" uuid [not null]
+  "fechaCreacion" timestamptz [default: `now()`]
+  "fechaUltimaModificacion" timestamptz
+  "uidModificador" uuid
+  "esPublica" boolean [not null, default: false]
+  "categoria" text [not null, default: 'General']
+
+  indexes {
+    "categoria" [name: 'idx_segplantillas_categoria']
+    "uidCreador" [name: 'idx_segplantillas_creador']
+    "esPublica" [name: 'idx_segplantillas_publicas']
+    "status" [name: 'idx_segplantillas_status']
+  }
+}
+
+Table "v2_invitaciones" [note: 'Invitaciones de registro de usuarios del ERP v2 (objeto nuevo). Solo lo lee/escribe el backend (service_role). El token crudo solo viaja en el correo; en BD se guarda su hash SHA-256. RLS: habilitado.'] {
+  "id" uuid [pk, default: `gen_random_uuid()`]
+  "email" text [not null]
+  "nombre" text
+  "apellidos" text
+  "idPerfil" integer [not null, default: 5]
+  "tokenHash" text [not null, unique]
+  "estado" text [not null, default: 'pendiente']
+  "invitadoPor" uuid
+  "uidCreado" uuid
+  "agregadoACorreos" boolean [not null, default: false]
+  "fecExpira" timestamptz [not null]
+  "fecAcepta" timestamptz
+  "creadoEn" timestamptz [not null, default: `now()`]
+  "fum" timestamptz
+  "fumUser" uuid
+
+  indexes {
+    `lower(email)` [name: 'ix_v2_invitaciones_email']
+  }
+}
+
+
+
+Ref: "catUsers"."idPerfil" > "perfil"."nivel"
+Ref: "crm_responsableComercial"."uid" > "catUsers"."uid" [delete: restrict]
+Ref: "segDetallesPlantilla"."idPlantilla" > "segPlantillasPermisos"."idPlantilla" [delete: cascade]
+Ref: "segModulosUsuarios"."uid" > "catUsers"."uid"
+Ref: "segPlantillasPermisos"."uidCreador" > "catUsers"."uid"
+Ref: "segPlantillasPermisos"."uidModificador" > "catUsers"."uid"

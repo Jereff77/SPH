@@ -1,0 +1,67 @@
+// Grupo: Report Studio (CRM)
+// Constructor de reportes/dashboards del sistema Report Studio: reportes, widgets posicionados en el canvas y permisos de acceso a reportes restringidos.
+// GENERADO — NO EDITAR A MANO. Tablas externas aparecen solo con su PK (referencia).
+
+Table "crm_reporte_permisos" [note: 'Permisos de acceso a reportes restringidos RLS: habilitado.'] {
+  "id" uuid [pk, default: `gen_random_uuid()`]
+  "reporte_id" uuid [not null, note: 'Reporte (FK: crm_reports.id)']
+  "usuario_id" uuid [not null, note: 'Usuario con permiso (FK: catUsers.uid)']
+  "rol" text [default: 'visor', note: 'editor | visor']
+
+  indexes {
+    ("reporte_id", "usuario_id") [unique]
+    "usuario_id" [name: 'idx_crm_reporte_permisos_usuario']
+  }
+}
+
+Table "crm_reports" [note: 'Reportes/dashboards del sistema Report Studio RLS: habilitado.'] {
+  "id" uuid [pk, default: `gen_random_uuid()`, note: 'Identificador único del reporte']
+  "nombre" text [not null, note: 'Nombre del reporte']
+  "descripcion" text [note: 'Descripción opcional del reporte']
+  "creado_por" uuid [note: 'Usuario creador (FK: catUsers.uid)']
+  "visibilidad" text [default: 'privado', note: 'privado | publico | restringido']
+  "fecha_creacion" timestamptz [default: `now()`]
+  "fecha_actualizacion" timestamptz [default: `now()`]
+  "page_width" integer [default: 816, note: 'Ancho del lienzo en píxeles (default: 816 - Carta vertical)']
+  "page_height" integer [default: 1056, note: 'Alto del lienzo en píxeles (default: 1056 - Carta vertical)']
+  "zoom_mode" text [default: 'fit_width', note: 'Modo de zoom: fixed (porcentaje fijo), fit_width (ajustar al ancho), fit_height (ajustar a la altura)']
+  "zoom_value" integer [default: 100, note: 'Valor de zoom cuando zoom_mode=fixed (rango 40-150)']
+  "filtros_activos" jsonb [default: '[]']
+
+  indexes {
+    "creado_por" [name: 'idx_crm_reports_creado_por']
+    "visibilidad" [name: 'idx_crm_reports_visibilidad']
+    "zoom_mode" [name: 'idx_crm_reports_zoom_mode']
+  }
+}
+
+Table "crm_widgets" [note: 'Widgets posicionados en el canvas de Report Studio RLS: habilitado.'] {
+  "id" uuid [pk, default: `gen_random_uuid()`, note: 'Identificador único del widget']
+  "reporte_id" uuid [note: 'Reporte al que pertenece (FK: crm_reports.id)']
+  "tipo" text [not null, note: 'Tipo de gráfico/filtro: bar, line, pie, kpi, table, filter_daterange, etc.']
+  "widget_category" text [default: 'chart', note: 'chart | filter']
+  "titulo" text [not null, note: 'Título visible del widget']
+  "mostrar_titulo" boolean [default: true]
+  "pos_x" integer [default: 16, note: 'Posición horizontal en px desde borde izquierdo de la hoja']
+  "pos_y" integer [default: 16, note: 'Posición vertical en px desde borde superior de la hoja']
+  "width" integer [default: 380, note: 'Ancho del widget en px']
+  "height" integer [default: 240, note: 'Alto del widget en px']
+  "z_index" integer [default: 1, note: 'Orden de apilamiento']
+  "config" jsonb [default: `'{}'`, note: 'Configuración del widget (fuente, campos, estilos)']
+  "filter_config" jsonb [default: `'{}'`, note: 'Configuración de filtros (campo vinculado, valor defecto, widgets vinculados)']
+  "fecha_creacion" timestamptz [default: `now()`]
+
+  indexes {
+    "widget_category" [name: 'idx_crm_widgets_categoria']
+    ("reporte_id", "pos_x", "pos_y") [name: 'idx_crm_widgets_posicion']
+  }
+}
+
+Table "catUsers" [note: 'RLS: habilitado. Tabla de otro grupo (Usuarios y permisos) — se muestra como referencia.'] {
+  "uid" uuid [pk, default: `gen_random_uuid()`]
+}
+
+Ref: "crm_reporte_permisos"."reporte_id" > "crm_reports"."id" [delete: cascade]
+Ref: "crm_reporte_permisos"."usuario_id" > "catUsers"."uid" [delete: cascade]
+Ref: "crm_reports"."creado_por" > "catUsers"."uid" [delete: set null]
+Ref: "crm_widgets"."reporte_id" > "crm_reports"."id" [delete: cascade]

@@ -1,0 +1,40 @@
+// Grupo: Catálogos de referencia
+// Catálogos pequeños de referencia (régimen fiscal, uso de CFDI, giros comerciales, tipos de movimiento y de operación, estados RG) que el agente de consulta puede leer sin clave de módulo.
+// GENERADO — NO EDITAR A MANO. Tablas externas aparecen solo con su PK (referencia).
+
+Table "catEstadosRG" [note: 'RLS: habilitado.'] {
+  "id" integer [pk]
+  "descripcion" text [not null]
+}
+
+Table "catGirosComerciales" [note: 'RLS: habilitado.'] {
+  "id" bigint [pk]
+  "descripcion" text
+}
+
+Table "catRegimenFiscal" [note: 'RLS: habilitado.'] {
+  "clave" bigint [pk]
+  "personalidad" text
+  "descripcion" text
+}
+
+Table "catTipoMovimientos" [note: 'RLS: habilitado.'] {
+  "id" bigint [pk]
+  "descripcion" text
+}
+
+Table "catTipoOperacion" [note: 'RLS: habilitado.'] {
+  "id" bigint [pk]
+  "concepto" text
+}
+
+Table "catUsoCFDI" [note: 'RLS: habilitado.'] {
+  "clave" text [pk]
+  "fisica" boolean
+  "moral" boolean
+  "descripcion" text
+}
+
+
+
+

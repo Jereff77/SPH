@@ -1,0 +1,749 @@
+// Grupo: Inversionistas / Propietarios (Ventas)
+// Venta de naves: propiedades (vínculo nave-inversionista dueño), plan de pagos de compra (pdp, pdpDetalle) y pagos reales (pagos), más las rentas garantizadas (rg*) y administradas (ra*) y los comentarios de los planes. Concentra casi todas las vistas de estado de cuenta, totales y rentas.
+// GENERADO — NO EDITAR A MANO. Tablas externas aparecen solo con su PK (referencia).
+
+Table "comentarios" [note: 'Comentarios de los planes de pagos de ventas, RG y RA RLS: habilitado.'] {
+  "idComents" bigint [pk]
+  "fc" timestamptz [not null, default: `now()`]
+  "status" boolean [default: true]
+  "idPago" text
+  "idPdpDet" text [note: 'id usado para identificar dependeiendo del origen del comentario']
+  "comentario" text
+  "uid" text
+  "origen" text [not null, default: 'Ventas', note: 'origen del comentario (ventas, RG, RA)']
+}
+
+Table "pagos" [note: 'RLS: habilitado.'] {
+  "idPago" text [pk]
+  "uid" text
+  "fc" timestamp [not null, default: `now()`]
+  "status" boolean [default: true]
+  "idPdpDet" text
+  "tipomovimiento" integer [note: '1. Terreno | 2. Construccion | 3. ticket | 4. Arrendamiento']
+  "numPago" smallint
+  "fecha" date
+  "monto" "double precision"
+  "comprobante" text
+  "iva" "double precision"
+  "montosiniva" "double precision"
+  "idPdp" text
+  "idTicket" bigint
+  "tipoOperacion" smallint [default: '2', note: '0. Monto | 1. Pago | 2. Descuento']
+  "idPropiedad" text
+
+  indexes {
+    "fecha" [name: 'idx_pagos_fecha']
+    "idPdpDet" [name: 'idx_pagos_idpdet']
+    "tipomovimiento" [name: 'idx_pagos_tipomovimiento']
+    "idPdp" [name: '"pagos_idPdp_idx"']
+  }
+}
+
+Table "pdp" [note: 'RLS: habilitado.'] {
+  "uid" text
+  "fc" timestamp [not null, default: `now()`]
+  "status" boolean [default: true]
+  "idPdp" text [pk]
+  "idPropiedad" text
+  "pdpactivo" boolean [default: true]
+  "montoterreno" "double precision"
+  "montoobra" "double precision"
+  "monto" "double precision"
+  "frecuencia" text
+  "cantpagos" integer
+  "idvendedor" text
+  "Editable" boolean [default: false]
+  "esTicket" boolean [not null, default: false]
+  "montoPagado" "double precision" [default: '0']
+  "MontoCompleto" boolean [default: ` CASE WHEN (monto IS NULL) THEN NULL::boolean `]
+  "escriturada" boolean [not null, default: false, note: 'Estatus de escrituración de la propiedad: true = Escriturada, false = Pendiente.']
+  "fechaEscrituracion" date [note: 'Fecha de escrituración de la propiedad (capturada en Ventas > Escrituras).']
+
+  indexes {
+    "idPropiedad" [name: '"pdp_idPropiedad_idx"']
+  }
+}
+
+Table "pdpDetalle" [note: 'RLS: habilitado.'] {
+  "uid" text [not null]
+  "fc" timestamp [not null, default: `now()`]
+  "status" boolean [not null, default: true]
+  "idPdpDet" text [pk]
+  "idPdp" text [not null]
+  "numPago" integer
+  "fecha" date
+  "monto" "double precision"
+  "pago_fecha" date
+  "pago_monto" "double precision"
+  "validado_fecha" date
+  "validado_monto" "double precision"
+  "idPropiedad" text
+  "idNave" text
+  "idInversionista" text
+  "idVendedor" text
+  "ultimoPago" boolean [default: false]
+  "tipoPago" text [default: 'Parcialidad']
+  "escriturada" boolean [not null, default: false]
+  "fechaEscrituracion" date
+
+  indexes {
+    "fecha" [name: 'idx_pd_detalle_fecha']
+    "idInversionista" [name: 'idx_pd_detalle_idinversionista']
+    "idPdpDet" [name: 'idx_pd_detalle_idpdet']
+    "idPropiedad" [name: 'idx_pd_detalle_idpropiedad']
+    "idPdp" [name: '"pdpDetalle_idPdp_idx"']
+  }
+}
+
+Table "propiedades" [note: 'RLS: habilitado.'] {
+  "idUser" text
+  "fc" timestamp [default: `now()`]
+  "status" boolean [default: true]
+  "idPropiedad" text [pk]
+  "idInversionista" text [not null, default: 'tbd']
+  "idNave" text
+  "tienenPdp" boolean [not null]
+  "idPdp" text
+  "pdpActivo" boolean [not null]
+  "nomDescriptivo" text
+  "idParque" text
+  "PActual" boolean [default: true, note: 'Propietario actual de la nave']
+  "esTicket" boolean [default: false]
+  "tieneRgPdp" boolean [not null, default: false]
+  "tieneRaPdp" boolean [not null, default: false]
+  "rgPdpActivo" boolean [not null, default: false]
+  "raPdpActivo" boolean [not null, default: false]
+  "motivoBaja" text [note: 'Motivo de negocio de la desvinculacion de la propiedad de venta (status=false). Lo escribe desvincularNave y lo audita trg_auditoria; el actor/fecha viven en la tabla auditoria.']
+
+  indexes {
+    "idPropiedad" [name: 'idx_propiedades_id']
+    "nomDescriptivo" [name: 'idx_propiedades_nomdescriptivo']
+    "pdpActivo" [name: 'idx_propiedades_pdpactivo']
+    "idInversionista" [name: '"propiedades_idInversionista_idx"']
+    "idPdp" [name: '"propiedades_idPdp_idx"']
+    "status" [name: 'propiedades_status_idx']
+  }
+}
+
+Table "raConceptos" [note: 'RLS: habilitado.'] {
+  "idRaConceptos" text [pk]
+  "fc" timestamp [not null, default: `now()`]
+  "status" boolean [default: true]
+  "idRtaA" text
+  "concepto" text
+  "monto" "double precision"
+  "mesInicio" integer
+  "meses" integer
+  "IVA" "double precision"
+  "total" "double precision"
+  "uid" text
+}
+
+Table "raPdp" [note: 'RLS: habilitado.'] {
+  "idRtaA" text [pk]
+  "uid" text
+  "fc" timestamp [not null, default: `now()`]
+  "status" boolean [default: true]
+  "idPropiedad" text
+  "fecInicio" date
+  "fecFin" date
+  "duracionRenta" integer
+  "comSPH" real
+  "m2Construccion" real
+  "precioM2" real
+  "rtaAdministrada" "double precision"
+  "rentaActiva" boolean
+}
+
+Table "raPdpDetalle" [note: 'RLS: habilitado.'] {
+  "idRAdet" text [pk]
+  "uid" text
+  "fc" timestamp [default: `now()`]
+  "status" boolean [default: true]
+  "idRtaA" text
+  "numPago" integer
+  "fecha" date
+  "monto" "double precision"
+  "statusPago" boolean
+  "razonRetencion" text
+  "compCFDI" text
+  "idMovBancario" text [note: 'id del del movimiento por el cual se realizo la transferencia']
+  "subtotal" "double precision"
+  "IVA" "double precision"
+  "total" "double precision"
+  "concepto" text
+  "comentarios" text
+  "subtotalFactura" "double precision" [not null, default: '0']
+  "subtotalComprobante" "double precision"
+  "comentarioPago" text
+  "fechaPago" date
+  "comentariosFactura" text
+  "fechaFactura" date
+  "fum" timestamp [note: 'Fecha ultimo movimiento']
+  "uidum" uuid [note: 'uid ultimo movimiento']
+  "uuidCFDI" text
+}
+
+Table "rgConceptos" [note: 'RLS: habilitado.'] {
+  "idRgConceptos" text [pk]
+  "fc" timestamp [not null, default: `now()`]
+  "status" boolean [default: true]
+  "idRtaG" text
+  "concepto" text
+  "monto" "double precision"
+  "mesInicio" integer
+  "meses" integer
+  "IVA" "double precision"
+  "total" "double precision"
+  "uid" text
+}
+
+Table "rgPdp" [note: 'RLS: habilitado.'] {
+  "idRtaG" text [pk]
+  "uid" text [not null]
+  "fc" timestamp [not null, default: `now()`]
+  "status" boolean [not null, default: true]
+  "idPropiedad" text
+  "rentaActiva" boolean
+  "precioM2" "double precision"
+  "tasaIVA" "double precision"
+  "fechaInicio" date
+  "duracionRenta" integer
+  "estadoRenta" integer [not null, note: '1. Borrador | 2.- No Aprobada | 3. Aprobado | 4. Activo']
+  "observaciones" text
+  "fechaFin" date
+  "subtotal" "double precision"
+  "m2Construccion" "double precision" [not null, default: '0', note: 'Metros de construccion']
+  "iva" "double precision" [default: '0']
+  "total" "double precision" [default: '0']
+  "tieneRg" boolean [not null, default: true]
+  "cumpMin" "double precision"
+  "proporcional" boolean [not null, default: true]
+  "incrementoAnual" "double precision"
+}
+
+Table "rgPdpDetalle" [note: 'RLS: habilitado.'] {
+  "idRGdet" text [pk]
+  "uid" text
+  "fc" timestamp [default: `now()`]
+  "status" boolean [default: true]
+  "idRtaG" text
+  "numPago" integer
+  "concepto" text
+  "fecha" date
+  "subtotal" "double precision"
+  "statusPago" boolean
+  "razonRetencion" text
+  "comentarios" text
+  "fechaFactura" timestamp
+  "subtotalFactura" "double precision" [not null, default: '0']
+  "compCFDI" text
+  "comentariosFactura" text
+  "fechaPago" date
+  "subtotalComprobante" "double precision"
+  "idMovBancario" text [note: 'id del movimiento bancario de la transferencia']
+  "comentariosPago" text
+  "fum" timestamp [note: 'fecha ultimo movimiento']
+  "uidum" uuid [note: 'usuario ultimo movimiento']
+  "uuidCFDI" text
+}
+
+Table "v_ResumenPagos" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "anio" integer
+  "mes" integer
+  "estado_pago" text
+  "cantidad_pagos" bigint
+  "total_monto_programado" "double precision"
+  "total_pagos_realizados" "double precision"
+  "diferencia" "double precision"
+  "porcentaje_cumplimiento" numeric
+}
+
+Table "v_Totales_Anual_Mes" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "anio" numeric
+  "mes" numeric
+  "suma_monto" "double precision"
+  "terreno" "double precision"
+  "construccion" "double precision"
+  "ticket" "double precision"
+  "TotalPagos" "double precision"
+  "balance" "double precision"
+  "descuentos" "double precision"
+  "pdpActivo" boolean
+}
+
+Table "v_box_cumpl_pdp" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "anio" numeric
+  "mes" numeric
+  "estado_pago" text
+  "pdpActivo" boolean
+  "cantidad_pagos" bigint
+  "monto_programado" "double precision"
+  "monto_pagado" "double precision"
+}
+
+Table "v_comentarios" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "fc" timestamptz
+  "status" boolean
+  "idPago" text
+  "idPdpDet" text
+  "comentario" text
+  "uid" text
+  "usuario" text
+}
+
+Table "v_configPdpDet" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "idPropiedad" text
+  "idPdp" text
+  "idPdpDet" text
+  "numPago" integer
+  "fecha" date
+  "monto" "double precision"
+  "tienePagos" boolean
+  "tipoPago" text
+  "idNave" text
+  "pagos" bigint
+  "cantpagos" integer
+}
+
+Table "v_montoTotalAnual" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "year" numeric
+  "monto" "double precision"
+  "pdpActivo" boolean
+}
+
+Table "v_pagos" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "idPdpDet" text
+  "idPdp" text
+  "numPago" integer
+  "fecha" date
+  "mes" numeric
+  "anio" numeric
+  "monto" "double precision"
+  "montototal" "double precision"
+  "idPropiedad" text
+  "nomParque" text
+  "idNave" text
+  "idInversionista" text
+  "pagos_terreno" "double precision"
+  "pagos_construccion" "double precision"
+  "pagos_ticket" "double precision"
+  "descuentos" "double precision"
+  "pagos" "double precision"
+  "balance" "double precision"
+  "pagos_acumulados" "double precision"
+  "porcentaje_avance" numeric
+  "tipoPago" text
+  "fecha_pagos" date
+  "razonsocial" text
+  "pdpActivo" boolean
+  "nomDescriptivo" text
+  "ultimoPago" boolean
+}
+
+Table "v_pagosTotalAnual" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "year" numeric
+  "pagos" "double precision"
+}
+
+Table "v_pagostotalanual" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "year" numeric
+  "pagos" "double precision"
+}
+
+Table "v_pdpdetalle" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "anio" numeric
+  "mes" numeric
+  "fecha" date
+  "pago_fecha" date
+  "idPdp" text
+  "idPdpDet" text
+  "idInversionista" text
+  "esTicket" boolean
+  "idParque" text
+  "nomParque" text
+  "idNave" text
+  "idPropiedad" text
+  "numPago" integer
+  "tipoPago" text
+  "razonsocial" text
+  "nompropiedad" text
+  "pdpactivo" boolean
+  "montoTotal" "double precision"
+  "suma_monto" "double precision"
+  "construccion" "double precision"
+  "terreno" "double precision"
+  "ticket" "double precision"
+  "suma_pago_monto" "double precision"
+  "balance" "double precision"
+  "avance" numeric
+  "pago_vencido" boolean
+  "dias_vencimiento" integer
+  "pdpActivo" boolean
+}
+
+Table "v_propiedades" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "idPropiedad" text
+  "idInversionista" text
+  "nominversionista" text
+  "idNave" text
+  "numnave" integer
+  "situacion" text
+  "lote" integer
+  "mza" integer
+  "terreno" "double precision"
+  "construccion" "double precision"
+  "idParque" text
+  "nomparque" text
+  "nomDescriptivo" text
+  "esTicket" boolean
+  "idPdp" text
+  "tienenPdp" boolean
+  "pdpActivo" boolean
+  "tieneRgPdp" boolean
+  "tieneRaPdp" boolean
+  "rgPdpActivo" boolean
+  "raPdpActivo" boolean
+  "totalpdp" "double precision"
+  "totalpagos" "double precision"
+  "avance_porcentaje" numeric
+  "arreTienePdp" boolean
+  "arreFecIni" date
+  "arrePlazo" smallint
+  "arreFecFin" date
+  "arreConstruccionM2" real
+  "arrendador" text
+  "arreVigente" boolean
+}
+
+Table "v_rentasAdministradas" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "uidr" text
+  "idPropiedad" text
+  "rentaActiva" boolean
+  "precioM2" real
+  "fechaInicio" date
+  "fechaFin" date
+  "duracionRenta" integer
+  "comision" real
+  "idRAdet" text
+  "uid" text
+  "fc" timestamp
+  "status" boolean
+  "idRtaA" text
+  "numPago" integer
+  "fecha" date
+  "subtotal" "double precision"
+  "statusPago" boolean
+  "razonRetencion" text
+  "compCFDI" text
+  "compTransf" text
+  "mes" numeric
+  "nomDescriptivo" text
+  "construccion" "double precision"
+  "idInversionista" text
+  "razonsocial" text
+  "monto" "double precision"
+  "comentarios" text
+  "subtotalFactura" "double precision"
+  "subtotalComprobante" "double precision"
+  "concepto" text
+  "sumatoriaMeses" "double precision"
+  "sumatoriaPagos" "double precision"
+  "balance" "double precision"
+  "balanceMes" "double precision"
+  "comentariosPago" text
+  "fechaPago" date
+  "comentariosFactura" text
+  "fechaFactura" date
+  "nombreCompleto" text
+  "sumaTotalSubtotal" "double precision"
+  "yearExtraido" numeric
+  "totalMontoPropiedad" "double precision"
+  "totalPagoPropiedad" "double precision"
+  "balancePropiedad" "double precision"
+  "totalMontoFiltrado" "double precision"
+  "totalPagoFiltrado" "double precision"
+  "balanceFiltrado" "double precision"
+}
+
+Table "v_rentasCombinadas" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "uidr" text
+  "idPropiedad" text
+  "rentaActiva" boolean
+  "precioM2" "double precision"
+  "fechaInicio" date
+  "fechaFin" date
+  "duracionRenta" integer
+  "uid" text
+  "fc" timestamp
+  "status" boolean
+  "numPago" integer
+  "fecha" date
+  "monto" "double precision"
+  "statusPago" boolean
+  "razonRetencion" text
+  "compCFDI" text
+  "compTransf" text
+  "mes" numeric
+  "nomDescriptivo" text
+  "construccion" "double precision"
+  "idInversionista" text
+  "razonsocial" text
+  "comentarios" text
+  "subtotalFactura" "double precision"
+  "subtotalComprobante" "double precision"
+  "concepto" text
+  "sumatoriaMeses" "double precision"
+  "sumatoriaPagos" "double precision"
+  "balance" "double precision"
+  "balanceMes" "double precision"
+  "comentariosPago" text
+  "fechaPago" date
+  "comentariosFactura" text
+  "fechaFactura" timestamp
+  "nombreCompleto" text
+  "sumaTotalSubtotal" "double precision"
+  "yearExtraido" numeric
+  "totalMontoPropiedad" "double precision"
+  "totalPagoPropiedad" "double precision"
+  "balancePropiedad" "double precision"
+  "totalMontoFiltrado" "double precision"
+  "totalPagoFiltrado" "double precision"
+  "balanceFiltrado" "double precision"
+  "tipo_renta" text
+  "comision" real
+  "tasaIVA" "double precision"
+  "estadoRenta" integer
+  "idRAdet" text
+  "idRtaA" text
+  "idRGdet" text
+  "idRtaG" text
+  "uuidCFDI" text
+}
+
+Table "v_rentasGarantizadas" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "uidr" text
+  "idPropiedad" text
+  "rentaActiva" boolean
+  "precioM2" "double precision"
+  "tasaIVA" "double precision"
+  "fechaInicio" date
+  "duracionRenta" integer
+  "estadoRenta" integer
+  "idRGdet" text
+  "uid" text
+  "fc" timestamp
+  "status" boolean
+  "idRtaG" text
+  "numPago" integer
+  "fecha" date
+  "monto" "double precision"
+  "statusPago" boolean
+  "razonRetencion" text
+  "compCFDI" text
+  "compTransf" text
+  "mes" numeric
+  "nomDescriptivo" text
+  "construccion" "double precision"
+  "fechaFin" date
+  "observaciones" text
+  "idInversionista" text
+  "razonsocial" text
+  "subtotal" "double precision"
+  "comentarios" text
+  "subtotalFactura" "double precision"
+  "subtotalComprobante" "double precision"
+  "concepto" text
+  "sumatoriaMeses" "double precision"
+  "sumatoriaPagos" "double precision"
+  "balance" "double precision"
+  "balanceMes" "double precision"
+  "comentariosPago" text
+  "fechaPago" date
+  "comentariosFactura" text
+  "fechaFactura" timestamp
+  "nombreCompleto" text
+  "sumaTotalSubtotal" "double precision"
+  "yearExtraido" numeric
+  "totalMontoPropiedad" "double precision"
+  "totalPagoPropiedad" "double precision"
+  "balancePropiedad" "double precision"
+  "totalMontoFiltrado" "double precision"
+  "totalPagoFiltrado" "double precision"
+  "balanceFiltrado" "double precision"
+}
+
+Table "v_rentascombinadas" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "uidr" text
+  "idPropiedad" text
+  "rentaActiva" boolean
+  "precioM2" "double precision"
+  "fechaInicio" date
+  "fechaFin" date
+  "duracionRenta" integer
+  "uid" text
+  "fc" timestamp
+  "status" boolean
+  "numPago" integer
+  "fecha" date
+  "monto" "double precision"
+  "statusPago" boolean
+  "razonRetencion" text
+  "compCFDI" text
+  "compTransf" text
+  "mes" numeric
+  "nomDescriptivo" text
+  "construccion" "double precision"
+  "idInversionista" text
+  "razonsocial" text
+  "comentarios" text
+  "subtotalFactura" "double precision"
+  "subtotalComprobante" "double precision"
+  "concepto" text
+  "sumatoriaMeses" "double precision"
+  "sumatoriaPagos" "double precision"
+  "balance" "double precision"
+  "balanceMes" "double precision"
+  "comentariosPago" text
+  "fechaPago" date
+  "comentariosFactura" text
+  "fechaFactura" timestamp
+  "nombreCompleto" text
+  "sumaTotalSubtotal" "double precision"
+  "yearExtraido" numeric
+  "totalMontoPropiedad" "double precision"
+  "totalPagoPropiedad" "double precision"
+  "balancePropiedad" "double precision"
+  "totalMontoFiltrado" "double precision"
+  "totalPagoFiltrado" "double precision"
+  "balanceFiltrado" "double precision"
+  "tipo_renta" text
+  "comision" numeric
+  "tasaIVA" "double precision"
+  "estadoRenta" integer
+  "idRAdet" text
+  "idRtaA" text
+  "idRGdet" text
+  "idRtaG" text
+  "uuidCFDI" text
+}
+
+Table "v_sumMontosTotalesPagos" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "idPropiedad" text
+  "pagos_terreno" "double precision"
+  "construccion" "double precision"
+  "ticket" "double precision"
+  "pagos" "double precision"
+}
+
+Table "v_sumMontosTotalesPdpDet" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "idPdp" text
+  "idPropiedad" text
+  "idNave" text
+  "idInversionista" text
+  "idVendedor" text
+  "monto" "double precision"
+  "monto_completo" "double precision"
+  "cantpagos" integer
+  "montos_son_iguales" boolean
+  "diferencia_monto" numeric
+  "pdpActivo" boolean
+  "nomDescriptivo" text
+  "razonsocial" text
+}
+
+Table "v_totalanual" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "year" numeric
+  "pagos" "double precision"
+}
+
+Table "v_totales" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "idPdp" text
+  "idPropiedad" text
+  "idNave" text
+  "idInversionista" text
+  "idVendedor" text
+  "monto" "double precision"
+  "monto_completo" "double precision"
+  "montos_son_iguales" boolean
+  "diferencia_monto" numeric
+  "pdpActivo" boolean
+  "nomDescriptivo" text
+  "razonsocial" text
+  "pagos_terreno" "double precision"
+  "construccion" "double precision"
+  "ticket" "double precision"
+  "pagos" "double precision"
+  "balance" "double precision"
+}
+
+Table "zv_pagosSumAñoMesMonto" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "anio" numeric
+  "mes" numeric
+  "terreno" "double precision"
+  "construccion" "double precision"
+  "ticket" "double precision"
+  "TotalPagos" "double precision"
+  "pdpActivo" boolean
+  "id" text
+}
+
+Table "zv_pagosSumAñoMesMonto_Diario" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "idPdpDet" text
+  "anio" numeric
+  "mes" numeric
+  "pago_fecha" date
+  "terreno" "double precision"
+  "construccion" "double precision"
+  "ticket" "double precision"
+  "suma_pago_monto" "double precision"
+  "pdpActivo" boolean
+  "id" text
+}
+
+Table "zv_pdpDetalleSumAñoMesMonto" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "anio" numeric
+  "mes" numeric
+  "suma_monto" "double precision"
+  "pdpActivo" boolean
+  "id" text
+}
+
+Table "zv_pdpDetalleSumAñoMesMonto_Diario" [note: 'VISTA (view) de solo lectura. RLS: NO habilitado.'] {
+  "anio" numeric
+  "mes" numeric
+  "fecha" date
+  "idPdp" text
+  "idPdpDet" text
+  "idInversionista" text
+  "idNave" text
+  "idPropiedad" text
+  "numPago" integer
+  "tipoPago" text
+  "razonsocial" text
+  "nompropiedad" text
+  "suma_monto" "double precision"
+  "pdpActivo" boolean
+  "id" text
+}
+
+Table "catEstadosRG" [note: 'RLS: habilitado. Tabla de otro grupo (Catálogos de referencia) — se muestra como referencia.'] {
+  "id" integer [pk]
+}
+
+Table "inversionista" [note: 'RLS: habilitado. Tabla de otro grupo (Clientes (padrón)) — se muestra como referencia.'] {
+  "idInversionista" text [pk]
+}
+
+Ref: "pagos"."idPdpDet" > "pdpDetalle"."idPdpDet"
+Ref: "pagos"."idPdp" > "pdp"."idPdp"
+Ref: "pagos"."idPropiedad" > "propiedades"."idPropiedad" [delete: restrict]
+Ref: "pdp"."idPropiedad" > "propiedades"."idPropiedad" [delete: cascade]
+Ref: "pdpDetalle"."idPdp" > "pdp"."idPdp" [delete: cascade]
+Ref: "pdpDetalle"."idPropiedad" > "propiedades"."idPropiedad" [delete: cascade]
+Ref: "propiedades"."idInversionista" > "inversionista"."idInversionista"
+Ref: "raPdp"."idPropiedad" > "propiedades"."idPropiedad"
+Ref: "raPdpDetalle"."idRtaA" > "raPdp"."idRtaA" [delete: cascade]
+Ref: "rgPdp"."estadoRenta" > "catEstadosRG"."id"
+Ref: "rgPdp"."idPropiedad" > "propiedades"."idPropiedad" [delete: cascade]
+Ref: "rgPdpDetalle"."idRtaG" > "rgPdp"."idRtaG" [delete: cascade]

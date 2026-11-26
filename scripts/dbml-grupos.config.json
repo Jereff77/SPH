@@ -1,0 +1,374 @@
+{
+  "proyecto": "ERP SPH Bienes Raíces (Supabase de producción, esquema public)",
+  "proyectoId": "erp_sph",
+  "notaProyecto": "Esquema public del Supabase del ERP SPH. RLS habilitado en todas las tablas base (hay tablas solo-backend sin políticas). Generado automáticamente por scripts/gen-dbml.mjs desde el catálogo real (base-conocimiento/bd/catalogo/) — NO editar a mano; regenerar tras cada migración.",
+  "stubAuthUsers": {
+    "incluir": false,
+    "nota": "El esquema public no tiene FKs hacia auth.users: la identidad de la app se liga por catUsers.uid."
+  },
+  "grupos": [
+    {
+      "slug": "clientes",
+      "nombre": "Clientes (padrón)",
+      "color": "#1d4ed8",
+      "descripcion": "Padrón único de personas y empresas: la tabla inversionista es la base de propietarios, arrendatarios, tickets y usuarios finales (se distinguen por banderas). Incluye sus documentos, razones sociales (catEmpresas), inmobiliarias y asesores.",
+      "prefijos": [],
+      "tablas": [
+        "inversionista",
+        "inversionista_docs",
+        "catEmpresas",
+        "catInmobiliarias",
+        "catAsesoresInm",
+        "v_detClientes"
+      ]
+    },
+    {
+      "slug": "arrendatarios",
+      "nombre": "Arrendatarios (rentas y cobranza)",
+      "color": "#0e7490",
+      "descripcion": "Arrendamiento de naves: propiedades arrendadas (arrenPropiedades), planes de renta (arrePdp) con su corrida mensual (arrePdpDetalle), conceptos, pagos aplicados (arre_pagos), traspasos de depósito de garantía, bitácora de incrementos por INPC y responsables de parque. movbancarios guarda los depósitos bancarios que se aplican a las rentas (CxP también lo usa para conciliar).",
+      "prefijos": [
+        "arre"
+      ],
+      "tablas": [
+        "movbancarios",
+        "parque_responsables",
+        "v_arrendadasNaves",
+        "v_arreNavConPdp",
+        "v_arrenPdpMes",
+        "v_arrenPdpMesTotales",
+        "v_arrepdpdet_totales",
+        "v_arreContratosUnMes",
+        "v_ContratosTresMeses",
+        "v_arrecontratosproximos"
+      ]
+    },
+    {
+      "slug": "notas",
+      "nombre": "Notas (chat reutilizable)",
+      "color": "#0d9488",
+      "descripcion": "Notas y chat por entidad reutilizables en cualquier pantalla; la primera pantalla que las usa es Planes de renta (panel Notas del plan). Incluye los avisos automáticos de MontseAI.",
+      "prefijos": [],
+      "tablas": [
+        "notasEntidad"
+      ]
+    },
+    {
+      "slug": "ventas",
+      "nombre": "Inversionistas / Propietarios (Ventas)",
+      "color": "#16a34a",
+      "descripcion": "Venta de naves: propiedades (vínculo nave-inversionista dueño), plan de pagos de compra (pdp, pdpDetalle) y pagos reales (pagos), más las rentas garantizadas (rg*) y administradas (ra*) y los comentarios de los planes. Concentra casi todas las vistas de estado de cuenta, totales y rentas.",
+      "prefijos": [],
+      "tablas": [
+        "propiedades",
+        "pdp",
+        "pdpDetalle",
+        "pagos",
+        "rgPdp",
+        "rgPdpDetalle",
+        "rgConceptos",
+        "raPdp",
+        "raPdpDetalle",
+        "raConceptos",
+        "comentarios",
+        "v_ResumenPagos",
+        "v_Totales_Anual_Mes",
+        "v_box_cumpl_pdp",
+        "v_comentarios",
+        "v_configPdpDet",
+        "v_montoTotalAnual",
+        "v_pagos",
+        "v_pagosTotalAnual",
+        "v_pagostotalanual",
+        "v_pdpdetalle",
+        "v_propiedades",
+        "v_rentasAdministradas",
+        "v_rentasCombinadas",
+        "v_rentascombinadas",
+        "v_rentasGarantizadas",
+        "v_sumMontosTotalesPagos",
+        "v_sumMontosTotalesPdpDet",
+        "v_totalanual",
+        "v_totales",
+        "zv_pagosSumAñoMesMonto",
+        "zv_pagosSumAñoMesMonto_Diario",
+        "zv_pdpDetalleSumAñoMesMonto",
+        "zv_pdpDetalleSumAñoMesMonto_Diario"
+      ]
+    },
+    {
+      "slug": "montse-ai",
+      "nombre": "Montse AI (asistente de Ventas)",
+      "color": "#7c3aed",
+      "descripcion": "Asistente conversacional sobre los datos del ERP (Ventas > Reportes): sesiones (iaSesiones) y mensajes (iaConversaciones). Distinto del Agente de IA de Soporte (v2_soporte_*).",
+      "prefijos": [],
+      "tablas": [
+        "iaSesiones",
+        "iaConversaciones"
+      ]
+    },
+    {
+      "slug": "parques",
+      "nombre": "Parques y naves",
+      "color": "#15803d",
+      "descripcion": "Catálogo físico: parques (con sus KVAs de media y baja tensión) y naves (situación, etiqueta visible numNaveNAME), más las vistas v_naves y v_disponibilidad que cruzan al dueño y al ocupante vigentes.",
+      "prefijos": [],
+      "tablas": [
+        "parques",
+        "naves",
+        "v_naves",
+        "v_disponibilidad"
+      ]
+    },
+    {
+      "slug": "kvas",
+      "nombre": "KVAs (energía eléctrica)",
+      "color": "#ca8a04",
+      "descripcion": "Administración de KVA por nave: acometidas CFE, asignaciones (vendidos/rentados), devoluciones con documento, expediente de documentos por nave y plantillas versionadas de documentos.",
+      "prefijos": [
+        "kva"
+      ],
+      "tablas": []
+    },
+    {
+      "slug": "fideicomiso",
+      "nombre": "Fideicomiso",
+      "color": "#b45309",
+      "descripcion": "Fideicomiso de inversión: cabecera (fideicomiso), condiciones de adhesión por propiedad (fideCondiciones), dispersiones planeadas (fidePdpDispersion) y calculadas (fideDispersiones), periodos, y la contabilidad (conceptos, historial y saldos de banco). Las aportaciones y los pagos salen de pagos/pdpDetalle (Ventas).",
+      "prefijos": [
+        "fide"
+      ],
+      "tablas": [
+        "v_fideicomiso",
+        "v_propiedadesfide"
+      ]
+    },
+    {
+      "slug": "cxp",
+      "nombre": "Cuentas por pagar (CxP)",
+      "color": "#b91c1c",
+      "descripcion": "Solicitudes de pago a proveedores (cxp, cxp_ppd con pagos diferidos), comentarios, autorizaciones, proveedores y sus documentos, bancos, claves SAT, facturas, cuentas contables con presupuesto, fechas habilitadas y bitácoras de correos (avisos REP y recordatorios de aprobación).",
+      "prefijos": [
+        "cxp",
+        "n8n_cxp_"
+      ],
+      "tablas": [
+        "catProveedores",
+        "catProveedores_docs",
+        "proveedoresDocsCFDI",
+        "catBancos",
+        "catClavesProdServ",
+        "catFacturas",
+        "catFacturasDocs",
+        "facturasProveedor",
+        "comprobantesPago",
+        "autorizaciones",
+        "Presupuestos",
+        "PresCategorias",
+        "PresDetalle",
+        "mail_avisos_rep",
+        "mail_recordatorios_aprobacion",
+        "lkr_cxp",
+        "v_autorizaciones",
+        "v_resumenPresupuesto",
+        "v_resumenpresupuesto"
+      ]
+    },
+    {
+      "slug": "correo",
+      "nombre": "Correo (buzón de facturas)",
+      "color": "#0891b2",
+      "descripcion": "Buzón IMAP/SMTP del ERP: cuentas, mensajes y adjuntos. Lo usan CxP (facturas) y Soporte a Inquilinos (cuenta designada).",
+      "prefijos": [
+        "correo_"
+      ],
+      "tablas": []
+    },
+    {
+      "slug": "soporte-inquilinos",
+      "nombre": "Soporte a Inquilinos",
+      "color": "#db2777",
+      "descripcion": "Incidentes que reportan los inquilinos por correo: un incidente por hilo, mapeo aprendido remitente a inquilino/nave y árbol de seguimientos (eventos automáticos y notas internas).",
+      "prefijos": [
+        "incidentes"
+      ],
+      "tablas": []
+    },
+    {
+      "slug": "soporte-ia",
+      "nombre": "Agente de IA de Soporte",
+      "color": "#6d28d9",
+      "descripcion": "Asistente flotante de soporte: sesiones, mensajes (con los módulos de la KB usados) y tickets de escalación creados solo tras confirmación del usuario.",
+      "prefijos": [
+        "v2_soporte_"
+      ],
+      "tablas": []
+    },
+    {
+      "slug": "usuarios-permisos",
+      "nombre": "Usuarios y permisos",
+      "color": "#334155",
+      "descripcion": "Usuarios de la app (catUsers, con su perfil), claves de permiso (segModulos), permisos por usuario (segModulosUsuarios), plantillas de permisos e invitaciones de registro. crm_responsableComercial es el responsable comercial que se asigna a un usuario.",
+      "prefijos": [
+        "segModulos",
+        "segPlantillas",
+        "segDetalles"
+      ],
+      "tablas": [
+        "catUsers",
+        "perfil",
+        "v2_invitaciones",
+        "crm_responsableComercial"
+      ]
+    },
+    {
+      "slug": "configuracion",
+      "nombre": "Configuración y parámetros",
+      "color": "#475569",
+      "descripcion": "Configuración clave-valor de la plataforma (SPHConfiguraciones), parámetros de negocio (catParametros) y el índice INPC mensual (inpc) que alimenta los incrementos de renta y el landing.",
+      "prefijos": [],
+      "tablas": [
+        "SPHConfiguraciones",
+        "catParametros",
+        "inpc"
+      ]
+    },
+    {
+      "slug": "catalogos",
+      "nombre": "Catálogos de referencia",
+      "color": "#64748b",
+      "descripcion": "Catálogos pequeños de referencia (régimen fiscal, uso de CFDI, giros comerciales, tipos de movimiento y de operación, estados RG) que el agente de consulta puede leer sin clave de módulo.",
+      "prefijos": [],
+      "tablas": [
+        "catRegimenFiscal",
+        "catUsoCFDI",
+        "catGirosComerciales",
+        "catTipoMovimientos",
+        "catTipoOperacion",
+        "catEstadosRG"
+      ]
+    },
+    {
+      "slug": "auditoria",
+      "nombre": "Auditoría",
+      "color": "#9a3412",
+      "descripcion": "Bitácora de cambios con diff antes/después y actor tomado del JWT (auditoria, llenada por triggers) y la bitácora vieja de v1 (actividad), conservada mientras v1 viva.",
+      "prefijos": [],
+      "tablas": [
+        "auditoria",
+        "actividad"
+      ]
+    },
+    {
+      "slug": "changelog",
+      "nombre": "Changelog / Novedades",
+      "color": "#0369a1",
+      "descripcion": "Versiones del ERP v2 (SemVer) y sus notas de cambios; solo la lee el backend.",
+      "prefijos": [],
+      "tablas": [
+        "v2_changelog"
+      ]
+    },
+    {
+      "slug": "cron",
+      "nombre": "Cron / Tareas programadas",
+      "color": "#a16207",
+      "descripcion": "Historial de ejecuciones de las tareas programadas del backend (pantalla solo para soporte).",
+      "prefijos": [],
+      "tablas": [
+        "v2_cron_ejecuciones"
+      ]
+    },
+    {
+      "slug": "pendientes",
+      "nombre": "Pendientes (tablero del proyecto)",
+      "color": "#be185d",
+      "descripcion": "Tablero de pendientes del proyecto: destino único de la deuda técnica, bugs conocidos y mejoras (pantalla solo para soporte).",
+      "prefijos": [],
+      "tablas": [
+        "dev_pendientes"
+      ]
+    },
+    {
+      "slug": "crm",
+      "nombre": "CRM / Leads (stub en v2)",
+      "color": "#ea580c",
+      "descripcion": "CRM de v1: leads y leads por aprobar, etapas, orígenes, campañas, tipos de cliente/operación/venta, historial de etapas, actividades, agenda y tareas. En v2 el módulo es stub (sin pantallas): las tablas se conservan y el agente puede consultarlas.",
+      "prefijos": [
+        "crm_"
+      ],
+      "tablas": [
+        "leads",
+        "leads_porAprobar",
+        "activity_history",
+        "agenda",
+        "tareas",
+        "tareas_Notas",
+        "clasificaciones",
+        "seguimientoComentarios",
+        "v_leads_completo",
+        "v_actividades_completo"
+      ]
+    },
+    {
+      "slug": "report-studio",
+      "nombre": "Report Studio (CRM)",
+      "color": "#c2410c",
+      "descripcion": "Constructor de reportes/dashboards del sistema Report Studio: reportes, widgets posicionados en el canvas y permisos de acceso a reportes restringidos.",
+      "prefijos": [],
+      "tablas": [
+        "crm_reports",
+        "crm_widgets",
+        "crm_reporte_permisos"
+      ]
+    },
+    {
+      "slug": "legado-v1",
+      "nombre": "Legado v1 (sin consulta desde v2)",
+      "color": "#78716c",
+      "descripcion": "Tablas heredadas de v1 (FlutterFlow, apagado el 2026-06-21) que el backend de v2 no consulta por nombre (verificado en apps/api; solo conciliacion figura en el universo del agente de consulta, bajo CxP). Se conservan: nada se elimina sin autorización caso por caso (OBSOLESCENCIA-BD.md). emails y email_attachments son un sistema de correo/tickets vía N8N distinto del módulo Correo.",
+      "prefijos": [],
+      "tablas": [
+        "manuales",
+        "messages",
+        "soportes",
+        "soporte_imagenes",
+        "soporte_seguimiento",
+        "parametros",
+        "versiones",
+        "tickets",
+        "conciliacion",
+        "catReportes",
+        "reporte_html_parts",
+        "emails",
+        "email_attachments"
+      ]
+    },
+    {
+      "slug": "duplicados-respaldos",
+      "nombre": "Duplicados y respaldos",
+      "color": "#a8a29e",
+      "descripcion": "Copias y respaldos de desarrollo: las tablas cuyo COMMENT dice «This is a duplicate of …» y las vistas old/respaldo/backup/versión paralela que OBSOLESCENCIA-BD.md (§2) lista como candidatas a limpieza. Confirmar que nadie las lee antes de eliminarlas.",
+      "prefijos": [],
+      "tablas": [
+        "arrePdp_duplicate",
+        "catCategorias_duplicate",
+        "catFacturas_05112025",
+        "catFacturas_NoCargadas",
+        "leads_duplicate",
+        "v_pdpdetalle_old",
+        "v_pdpdetalle2",
+        "v_pdpdetalletotales_2",
+        "v_rentascombinadas_respaldo",
+        "v_resumenPresupuesto_backup_20250820",
+        "vista_pdpdetalle"
+      ]
+    }
+  ],
+  "fallback": {
+    "slug": "otros",
+    "nombre": "Otros",
+    "color": "#6b7280",
+    "descripcion": "Tablas sin grupo asignado — asignarlas en scripts/dbml-grupos.config.json."
+  }
+}

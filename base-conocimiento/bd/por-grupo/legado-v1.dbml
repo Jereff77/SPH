@@ -1,0 +1,198 @@
+// Grupo: Legado v1 (sin consulta desde v2)
+// Tablas heredadas de v1 (FlutterFlow, apagado el 2026-06-21) que el backend de v2 no consulta por nombre (verificado en apps/api; solo conciliacion figura en el universo del agente de consulta, bajo CxP). Se conservan: nada se elimina sin autorización caso por caso (OBSOLESCENCIA-BD.md). emails y email_attachments son un sistema de correo/tickets vía N8N distinto del módulo Correo.
+// GENERADO — NO EDITAR A MANO. Tablas externas aparecen solo con su PK (referencia).
+
+Enum "Area" {
+  "Modulo"
+  "Opcion"
+}
+
+Enum "Modulos" {
+  "Arrendatarios"
+  "Comisiones"
+  "Configuraciones"
+  "CRM"
+  "Cuentas por Pagar"
+  "Fideicomiso"
+  "Inversionistas"
+  "Parques"
+  "Correo"
+}
+
+Enum "arrePdpVigente" {
+  "Si"
+  "3 Meses"
+  "2 Meses"
+  "1 Mes"
+  "No"
+}
+
+Enum "mesGratis" {
+  "No"
+  "Si"
+  "Medio"
+}
+
+Enum "statusTicket" {
+  "Abierto"
+  "En Proceso"
+  "Cerrado"
+}
+
+Enum "tipoConceptos" {
+  "Tipo"
+  "Concepto"
+  "subConcepto"
+}
+
+Table "catReportes" [note: 'RLS: habilitado.'] {
+  "id" bigint [pk]
+  "fc" timestamptz [not null, default: `now()`]
+  "status" boolean [default: true]
+  "titulo" text [not null, unique]
+  "parametros" json [not null]
+}
+
+Table "conciliacion" [note: 'RLS: habilitado.'] {
+  "razonsocial" text
+  "idpropiedad" text
+  "pdpactivo" boolean
+  "nomdecriptivo" text
+  "cantpagos" integer
+  "montoterreno" numeric
+  "montoobra" numeric
+  "monto" numeric
+  "montopagos" numeric
+  "balance" numeric
+}
+
+Table "email_attachments" [note: 'RLS: habilitado.'] {
+  "id" integer [pk, increment]
+  "email_id" integer
+  "filename" text
+  "url" text
+  "content_type" text
+  "created_at" timestamptz [default: `now()`]
+
+  indexes {
+    "email_id" [name: 'idx_attachments_email_id']
+  }
+}
+
+Table "emails" [note: 'RLS: habilitado.'] {
+  "id" integer [pk, increment]
+  "uid" varchar(255) [unique]
+  "from_email" text
+  "subject" text
+  "body" text
+  "date" timestamptz
+  "created_at" timestamptz [default: `now()`]
+  "conversation_id" varchar(255)
+  "to_email" text
+  "email_type" varchar(10) [default: 'received']
+  "folder" varchar(50) [default: 'INBOX']
+  "agrupar" text
+  "statusTicket" "statusTicket" [not null, default: 'Abierto']
+  "noReporte" text
+
+  indexes {
+    "conversation_id" [name: 'idx_emails_conversation_id']
+    "date" [name: 'idx_emails_date']
+    "uid" [name: 'idx_emails_uid']
+  }
+}
+
+Table "manuales" [note: 'RLS: habilitado.'] {
+  "idManual" text [pk]
+  "fc" timestamp [not null, default: `now()`]
+  "status" boolean [not null, default: true]
+  "titulo" text [not null]
+  "descripcion" text
+  "urlManual" text [not null]
+}
+
+Table "messages" [note: 'RLS: habilitado.'] {
+  "id" uuid [pk, default: `uuid_generate_v4()`]
+  "user_message" text [not null]
+  "assistant_message" text [not null]
+  "timestamp" timestamptz [not null, default: `now()`]
+}
+
+Table "parametros" [note: 'RLS: habilitado.'] {
+  "id" text [pk]
+  "fc" timestamp [not null, default: `now()`]
+  "status" boolean [not null, default: true]
+  "nombre" text
+  "idShort" text
+}
+
+Table "reporte_html_parts" [note: 'RLS: habilitado.'] {
+  "id" integer [pk, increment]
+  "nombre" text [not null, unique]
+  "contenido" text [not null]
+  "fc" timestamptz [default: `now()`]
+}
+
+Table "soporte_imagenes" [note: 'RLS: habilitado.'] {
+  "id" bigint [pk]
+  "fc" timestamptz [not null, default: `now()`]
+  "incidencia" text [not null]
+  "url" text [not null]
+  "nomArchivo" text
+  "ext" text
+}
+
+Table "soporte_seguimiento" [note: 'RLS: habilitado.'] {
+  "id" bigint [pk]
+  "incidencia" text [not null]
+  "fc" timestamptz [not null, default: `now()`]
+  "uidc" uuid [not null]
+  "comentario" text
+}
+
+Table "soportes" [note: 'RLS: habilitado.'] {
+  "id" uuid [pk, unique, default: `gen_random_uuid()`]
+  "fc" timestamptz [not null, default: `now()`]
+  "status" text [not null, default: 'Abierto', note: 'Abierto | En Proceso | Cerrado']
+  "uid" uuid
+  "fechaRecepcion" timestamp
+  "parque" text
+  "nave" text
+  "reporto" text
+  "telefono" text
+  "propietario" boolean
+  "descripcion" text
+  "insidencia" text [not null, unique]
+  "correo" text [note: 'cuenta de correo de donde se recibe']
+  "mensaje" text [not null]
+  "asunto" text
+  "finalizado" boolean [default: ` CASE WHEN (status = 'Cerrado'::text) THEN tru`]
+}
+
+Table "tickets" [note: 'RLS: habilitado.'] {
+  "id" bigint [pk]
+  "fc" timestamp [not null, default: `now()`]
+  "uid" text
+  "status" boolean [default: true]
+  "parque" text [default: 'A3']
+  "nave" text
+  "idPropietario" text
+  "fecha" date [note: 'fecha compromiso de pago']
+  "monto" "double precision" [note: 'monto estipulado']
+}
+
+Table "versiones" [note: 'RLS: habilitado.'] {
+  "id" bigint [pk]
+  "fc" timestamp [not null, default: `now()`]
+  "status" boolean [default: true]
+  "version" text
+  "actualizaciones" text
+}
+
+Table "catUsers" [note: 'RLS: habilitado. Tabla de otro grupo (Usuarios y permisos) — se muestra como referencia.'] {
+  "uid" uuid [pk, default: `gen_random_uuid()`]
+}
+
+Ref: "email_attachments"."email_id" > "emails"."id" [delete: cascade]
+Ref: "soporte_seguimiento"."incidencia" > "soportes"."insidencia" [delete: restrict]
+Ref: "soporte_seguimiento"."uidc" > "catUsers"."uid"
