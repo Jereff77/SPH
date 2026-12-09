@@ -56,6 +56,28 @@ export const RET_ISR_POR_REGIMEN: Record<string, number> = {
 export const REGIMENES_CON_RETENCION = Object.keys(RET_ISR_POR_REGIMEN);
 
 /**
+ * Excepción de ISR acordada con el encargado de CxP (reunión «SPH - CFDI Morales»,
+ * 2026-12-09): a una **persona física con actividad empresarial** (régimen 612) que
+ * factura **comisiones** (clave `80131601`) solo se le retiene IVA, NO ISR. El 10 % de
+ * ISR del 612 es para servicios profesionales.
+ *
+ * Existe porque `catClavesProdServ.retieneISR` es global por clave y esa misma clave la
+ * usan también los RESICO (626), a quienes SÍ se les retiene 1.25 %: con una sola casilla
+ * había que apagarla y prenderla a mano según el proveedor. ⚠️ La casilla de la clave
+ * debe quedarse ENCENDIDA (la excepción solo recorta al 612; el 626 sigue exigiendo ISR).
+ *
+ * Los dos criterios se cumplen a la vez: régimen del emisor + clave del concepto.
+ *
+ * ➕ Para agregar otra excepción: otra clave en la lista de su régimen, o un régimen
+ * nuevo como llave (ej. `'606': ['xxxxxxxx']`). La opción flexible (reglas por proveedor
+ * guardadas en BD, con pantalla) quedó como evolución futura si las excepciones se
+ * vuelven frecuentes. Toda excepción nueva lleva su prueba en `cfdi-deducciones.spec.ts`.
+ */
+export const EXCEPCIONES_SIN_ISR: Readonly<Record<string, readonly string[]>> = {
+  '612': ['80131601'], // PF con actividad empresarial · comisiones por venta/renta
+};
+
+/**
  * Personalidad fiscal del emisor a partir de su RFC: **12 caracteres = persona
  * MORAL**, 13 = persona física (regla del SAT; la moral no lleva homoclave de
  * fecha de nacimiento).
@@ -249,6 +271,9 @@ export function validarDeducciones(
   // 1) Toda clave del CFDI debe existir en el catálogo.
   let esperaRetIVA = false;
   let esperaRetISR = false;
+  // Hay un concepto con clave exenta de ISR para el 612 (comisiones): ese concepto no
+  // exige ISR y, si aun así el comprobante lo trae, no se rechaza (ver abajo).
+  let hayConceptoSinISR = false;
   const faltantes = new Set<string>();
   for (const c of cfdi.conceptos) {
     const r = reglas.get(c.claveProdServ);
@@ -257,7 +282,9 @@ export function validarDeducciones(
       continue;
     }
     if (r.retieneIVA) esperaRetIVA = true;
-    if (r.retieneISR) esperaRetISR = true;
+    const exentoISR = EXCEPCIONES_SIN_ISR[regimen]?.includes(c.claveProdServ) ?? false;
+    if (exentoISR) hayConceptoSinISR = true;
+    else if (r.retieneISR) esperaRetISR = true;
   }
   if (faltantes.size > 0) {
     errores.push(
@@ -291,7 +318,10 @@ export function validarDeducciones(
   if (esperaRetISR && retISR <= 0) {
     errores.push('La factura debería incluir retención de ISR y no la trae.');
   } else if (!esperaRetISR && retISR > 0) {
-    errores.push('La factura trae retención de ISR que no corresponde según el catálogo.');
+    // 612 + comisiones: no se le exige ISR, pero tampoco se rechaza si lo trae (el
+    // objetivo es dejar de rechazar lo correcto, no empezar a rechazar casos nuevos).
+    if (!hayConceptoSinISR)
+      errores.push('La factura trae retención de ISR que no corresponde según el catálogo.');
   } else if (esperaRetISR && retISR > 0) {
     const tasa = retISR / base;
     if (Math.abs(tasa - tasaISR) > TOL_TASA)

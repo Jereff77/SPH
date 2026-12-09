@@ -1,13 +1,13 @@
 ---
 modulo: CxP (Cuentas por Pagar)
 estado: parcial              # Proveedores, Bancos, Solicitudes (alta+listado), Pendientes y Pagar en v2; resto por fases
-version_doc: 1.1
-ultima_actualizacion: 2026-11-04
+version_doc: 1.2
+ultima_actualizacion: 2026-12-09
 submodulos: [Proveedores, Bancos, Solicitudes, "Pagar solicitudes", Aprobación, Pago/Conciliación, Reportes, "Claves SAT"]
 rutas: [/cxp/proveedores, /cxp/bancos, /cxp/solicitudes, /cxp/pendientes, /cxp/pagar, /cxp/ppd, /cxp/aprobar, /cxp/reportes, /]
 claves_permiso: [400, 401, 402, 410, 420, 430, 431, 440, 441, 450, 460, 470]
 tablas: [cxp, cxp_ppd, catProveedores, catBancos, catClavesProdServ, cxpComentarios, cxp_fechas_habilitadas, movbancarios, PresCategorias, v_resumenPresupuesto, SPHConfiguraciones, mail_avisos_rep, correo_cuentas]
-palabras_clave: [pago, cuenta por pagar, CxP, factura, CFDI, autorizar, aprobar, solicitud de pago, pagar solicitudes, aplicar pago, comprobante, lectura de comprobante, documentos privados, URL firmada, proveedor, banco, bancos, transferencia, SPEI, conciliación, movimiento bancario, desaplicar, presupuesto, devolución, urgente, RFC, claves SAT, carga masiva, layout, plantilla, importación, Excel, retención, IVA, ISR, tiempo real, SSE, badge, círculo, contador, número de pendientes, pendientes por aprobar, aviso en el menú, notificación en el menú, solicitudes por aprobar, PPD, parcialidades, "complemento de pago", REP, dispensar, "saldo disponible", "factura diferida", "no me deja autorizar", "cfdi rechazado", "error interno del servidor", "solicitud duplicada", "pago mal conciliado", "no me deja subir la factura", "no me deja subir esta factura", "error al subir factura en la tarde", "cfdi no habilitado", "zona horaria", "hora de méxico", "fecha no habilitada", aviso, recordatorio, "correo automático", "me llegan muchos correos", "muchos correos del mismo", "me están atosigando", "correo repetido", "no me llegó el correo", "no le llegó el aviso", "avisar al proveedor", "correo al proveedor", "proveedor sin correo", "cuándo se manda el aviso", "por qué me bloquearon", "pendientes en el inicio", "pantalla de inicio", landing, "días para el bloqueo", "no aparece el cliente en devoluciones", "no me aparece en devoluciones", "solo me deja escoger inversionistas", "el cliente no está en el selector de devoluciones", "devolución a un cliente ticket", "no puedo hacer la devolución", "el cliente existe pero no lo veo en cxp", "cliente sin razón social"]
+palabras_clave: [pago, cuenta por pagar, CxP, factura, CFDI, autorizar, aprobar, solicitud de pago, pagar solicitudes, aplicar pago, comprobante, lectura de comprobante, documentos privados, URL firmada, proveedor, banco, bancos, transferencia, SPEI, conciliación, movimiento bancario, desaplicar, presupuesto, devolución, urgente, RFC, claves SAT, carga masiva, layout, plantilla, importación, Excel, retención, IVA, ISR, tiempo real, SSE, badge, círculo, contador, número de pendientes, pendientes por aprobar, aviso en el menú, notificación en el menú, solicitudes por aprobar, PPD, parcialidades, "complemento de pago", REP, dispensar, "saldo disponible", "factura diferida", "no me deja autorizar", "cfdi rechazado", "error interno del servidor", "solicitud duplicada", "pago mal conciliado", "no me deja subir la factura", "no me deja subir esta factura", "error al subir factura en la tarde", "cfdi no habilitado", "zona horaria", "hora de méxico", "fecha no habilitada", aviso, recordatorio, "correo automático", "me llegan muchos correos", "muchos correos del mismo", "me están atosigando", "correo repetido", "no me llegó el correo", "no le llegó el aviso", "avisar al proveedor", "correo al proveedor", "proveedor sin correo", "cuándo se manda el aviso", "por qué me bloquearon", "pendientes en el inicio", "pantalla de inicio", landing, "días para el bloqueo", "no aparece el cliente en devoluciones", "no me aparece en devoluciones", "solo me deja escoger inversionistas", "el cliente no está en el selector de devoluciones", "devolución a un cliente ticket", "no puedo hacer la devolución", "el cliente existe pero no lo veo en cxp", "cliente sin razón social", comisionista, comisión, "retención de ISR", "debería incluir retención de ISR", "persona física con actividad empresarial", "régimen 612", "clave 80131601", "excepción de retención", "no me deja subir la factura del comisionista", "apagar y prender la retención de ISR"]
 relacionado_con: [configuraciones, inversionistas, fideicomiso]
 ---
 
@@ -278,6 +278,7 @@ parametrizadas desde el backend.
 
 | "**Mi urgente / línea de captura / devolución no aparece o me sale «fuera de presupuesto»**" / "**el presupuesto de la cuenta se movió mucho**". | Desde 2026-11-17 estos tipos **sí** cuentan en el presupuesto (aparta al aprobar, consume al pagar; solo en pesos). Si la cuenta ya estaba sobrepasada, la aprobación pasa por el aprobador de fuera de presupuesto. | Explicar que es el comportamiento nuevo (ver «Presupuesto: urgentes, líneas…»). No editar el subtotal a mano: el sistema lo iguala al total. Una urgente aprobada que nunca se pagó sigue apartando hasta que CxP la cierre (estado 99). |
 | "**El cliente existe pero no aparece en el selector de Devoluciones**" / "solo me deja escoger inversionistas". | Hasta 2026-09-01 el selector filtraba `razonsocial IS NOT NULL`: quien no tuviera razón social quedaba **invisible** (casos *Mauricio Valdez Salgado* y *Gabriela Ruiz Ruiz*). ⛔ **NO es por la bandera Inversionista/Ticket** — ese selector nunca filtró por tipo de cliente. | **Resuelto (2026-09-01):** el selector ya no filtra por razón social y cae al nombre completo. Si el sistema aún no tiene ese cambio, el destrabe es capturar **Personalidad** en Clientes (una Física llena su razón social sola). ⛔ **No** marcar la casilla "Inversionista": no destraba nada y ensucia el tipo del cliente. |
+| "**No me deja subir la factura de un comisionista: «La factura debería incluir retención de ISR y no la trae»**" / "me pide ISR a quien no le toca" / "tengo que apagar y prender la retención de ISR". | Antes de v2.87.1 la casilla «Retiene ISR» de la clave **80131601** (comisiones) era global y esa clave la usan RESICO (626, **sí** retiene 1.25 %) y personas físicas con actividad empresarial (612, **no** retiene ISR). Desde v2.87.1 el 612 + 80131601 **no exige ISR** (solo IVA). Si aun así lo rechaza: ¿el emisor es de régimen 612 (no 626)?, ¿la clave del concepto es exactamente `80131601`?, ¿ya está desplegada la v2.87.1?, ¿la casilla ISR de esa clave está **encendida** (debe estarlo)? | Ver gotcha «la retención de ISR depende de régimen y clave». **No apagar la casilla** de 80131601 (rechazaría a los RESICO). Otra clave con el mismo trato → pedir la excepción (una línea en `EXCEPCIONES_SIN_ISR`). |
 
 **Cuándo escalar a ticket:** desaplicar/corregir pagos, inconsistencias de conciliación, solicitudes
 atoradas en un estado, o cargas de CFDI bloqueadas por fechas.
@@ -414,6 +415,64 @@ trae»* (caso real reportado el 2026-09-02).
   en producción. Si alguna vez se quiere el caso inverso, es ahí donde va.
 - 612 y 606 son regímenes **exclusivos de persona física**: un emisor moral con esas claves trae
   un comprobante mal emitido, y tampoco se le aplica la regla.
+
+### ⚠️ Gotcha — la retención de ISR depende de régimen **y** clave, no solo de la clave (v2.87.1, 2026-12-09)
+
+**El problema:** `catClavesProdServ.retieneISR` es **una casilla global por clave**. La clave
+`80131601` («Comisiones por venta/renta») la usan dos tipos de proveedor con reglas **opuestas**:
+
+| Proveedor | Régimen | ¿Retiene ISR en esa clave? |
+|---|---|---|
+| RESICO persona física (ej. Julieta Novales) | 626 | **Sí**, 1.25 % (+ IVA 10.6667 %) |
+| Persona física con actividad empresarial (ej. Jorge Cruz) | 612 | **No** (solo IVA) |
+
+Con la casilla encendida se rechazaba al 612 («La factura debería incluir retención de ISR y no
+la trae»); apagada, se rechazaba al 626 («trae retención de ISR que no corresponde»). El encargado
+de CxP las **apagaba y prendía a mano según el proveedor**: `auditoria` muestra **12 cambios** de
+esa casilla entre 2026-06-22 y 2026-11-23, cada uno a minutos de la carga de una factura de uno u
+otro (ej. 23-nov 22:51 la enciende y 22:55 entra la de Julieta).
+
+**Cómo se resuelve hoy (acordado en la reunión «SPH - CFDI Morales», 2026-12-09):** una excepción
+**por régimen + clave** en `cfdi.ts`:
+
+```ts
+export const EXCEPCIONES_SIN_ISR = { '612': ['80131601'] };
+```
+
+- Se aplica **por concepto** dentro de `validarDeducciones`: un concepto con esa clave en un
+  emisor 612 **no hace esperar ISR**. Los dos criterios deben cumplirse a la vez; persona moral
+  sigue saliendo antes (v2.70.1), así que la regla es para **persona física con actividad
+  empresarial**.
+- ⛔ **La casilla «Retiene ISR» de la clave 80131601 debe quedarse ENCENDIDA.** La excepción solo
+  recorta al 612; el 626 sigue exigiendo ISR. Si alguien la apaga, a un RESICO se le rechaza.
+- 612 + esa clave **sin** ISR → pasa; **con** ISR → tampoco se rechaza (mismo criterio que
+  v2.70.1: dejar de rechazar lo correcto, no estrenar rechazos). El **IVA** se sigue exigiendo.
+- Factura con **dos conceptos** (la comisión + otra clave que sí pide ISR): sigue exigiendo ISR.
+- **Todo lo demás no cambió.** Comparación antes/después sobre 512 combinaciones (regímenes
+  612/626/606/601, física/moral, 4 claves, casillas del catálogo, retenciones presentes/ausentes):
+  500 idénticas; solo cambian 12, todas 612 + persona física + `80131601`.
+- **Pruebas:** `cfdi-deducciones.spec.ts` (15; entran en `pnpm --filter @erp/api test:unit`) con
+  los dos XML reales de la reunión.
+
+**Agregar otra excepción:** otra clave en la lista de su régimen (o un régimen nuevo como llave) +
+su prueba en `cfdi-deducciones.spec.ts` + publicar (~10 min). La evolución, si las excepciones se
+vuelven frecuentes, es la **opción 2 de la reunión**: reglas de retención **por proveedor**
+guardadas en BD con pantalla en Claves SAT (3 a 5 días); se descartó por ahora por el cierre
+anual.
+
+**Criterio fiscal:** lo dijo el encargado de CxP (Carlos Carreón): «por ley a los comisionistas no
+se les retiene ISR; el 10 % aplica a servicios como mantenimiento o instalación de software». **No
+hay opinión escrita de un contador.** Con él se cerró el caso **Idalid Andrade** de la revisión del
+2026-06-16 (612, comisión, «faltaban $875» de ISR): con este criterio estaba bien y ya está
+pagada; no se refactura.
+
+**Dato de paso:** el IVA de Julieta Novales viene con tasa 10.6660 % (retuvo $1,866.55; dos
+terceras partes exactas serían $1,866.67). Pasa por la tolerancia de 0.5 puntos de `TOL_TASA`;
+no es un error del sistema.
+
+**Estado:** commit local (v2.87.1), **sin push** y pendiente la **prueba en vivo** de las facturas
+de Jorge: además de publicar, hay que **reabrir el periodo de captura** (`cxp_puede_insertar()`
+devolvía `false` el 2026-12-09 tras el último día autorizado). Tablero de pendientes **#82**.
 
 ### Pendiente / notas
 - La validación XML↔PDF requiere que el PDF tenga texto (un PDF escaneado/imagen se
