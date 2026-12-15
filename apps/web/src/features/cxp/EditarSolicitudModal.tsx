@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   solicitudesApi,
   type SolicitudCxP,
@@ -18,8 +18,10 @@ const inputCls =
 
 export function EditarSolicitudModal({ solicitud, onClose, onGuardada }: Props) {
   // Pago de una factura PPD: monto, subtotal, folio, proveedor, moneda y fecha vienen
-  // de la factura, incluida la cuenta (se pide una sola vez, al subir la factura); aquí solo se puede cambiar el concepto.
+  // de la factura. Se pueden corregir el concepto y la cuenta; la cuenta cambia también en la
+  // factura (el servidor lo rechaza si otro pago de ella está enviado, aprobado o pagado).
   const esPpd = solicitud.diferido === true;
+  const qc = useQueryClient();
   const { data: cat } = useQuery({
     queryKey: ['cxp-solicitudes-catalogos'],
     queryFn: () => solicitudesApi.catalogos(),
@@ -52,7 +54,13 @@ export function EditarSolicitudModal({ solicitud, onClose, onGuardada }: Props) 
       };
       return solicitudesApi.editar(solicitud.idCxp, dto);
     },
-    onSuccess: onGuardada,
+    onSuccess: () => {
+      if (esPpd) {
+        qc.invalidateQueries({ queryKey: ['cxp-ppd'] });
+        qc.invalidateQueries({ queryKey: ['cxp-ppd-detalle'] });
+      }
+      onGuardada();
+    },
     onError: (e) =>
       setError(e instanceof ApiRequestError ? e.message : 'No se pudo guardar.'),
   });
@@ -89,8 +97,8 @@ export function EditarSolicitudModal({ solicitud, onClose, onGuardada }: Props) 
 
         {esPpd && (
           <div className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">
-            Pago de factura PPD: solo se puede cambiar el concepto. La cuenta, el monto,
-            el folio y los demás datos vienen de la factura.
+            Pago de factura PPD: puedes corregir la cuenta y el concepto. La cuenta también
+            cambia en la factura; no se puede si otro pago de ella está enviado, aprobado o pagado.
           </div>
         )}
 
@@ -121,7 +129,6 @@ export function EditarSolicitudModal({ solicitud, onClose, onGuardada }: Props) 
           <select
             value={idCategoria}
             onChange={(e) => setIdCategoria(e.target.value)}
-            disabled={esPpd}
             className={inputCls}
           >
             {!cat?.categorias.some((c) => c.idCategoria === idCategoria) && (

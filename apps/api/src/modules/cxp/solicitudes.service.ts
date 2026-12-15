@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   InternalServerErrorException,
@@ -679,9 +680,11 @@ export class SolicitudesService {
 
   /**
    * Edita los datos de una solicitud guardada (sin tocar los archivos CFDI).
-   * Un pago de factura PPD (`diferido` o con `idCxpPPD`) solo admite cambiar la
-   * clasificación (cuenta) y el concepto: su monto, subtotal, folio, proveedor y
-   * moneda vienen de la factura y repartirlos mal rompe el subtotal del presupuesto.
+   * Un pago de factura PPD (`diferido` o con `idCxpPPD`) solo admite cambiar el
+   * concepto y la cuenta: su monto, subtotal, folio, proveedor y moneda vienen de la
+   * factura y repartirlos mal rompe el subtotal del presupuesto. La cuenta sigue siendo
+   * UNA por factura: al corregirla cambia en la factura y en sus pagos en Guardado
+   * (ver `cambiarCuentaPpd`).
    */
   async editar(
     idCxp: string,
@@ -692,6 +695,7 @@ export class SolicitudesService {
     const db = this.supabase.comoActor(actorUid);
 
     const esPpd = sol.diferido === true || !!sol.idCxpPPD;
+    const cambiaCuenta = (dto.idCategoria ?? sol.idCategoria) !== sol.idCategoria;
     if (esPpd) {
       const dif = (guardado: number | null, nuevo: number) =>
         Math.abs((guardado ?? 0) - nuevo) > 0.005;
@@ -701,10 +705,17 @@ export class SolicitudesService {
         (dto.moneda || 'MXN') !== (sol.moneda || 'MXN') ||
         dif(sol.subtotal, dto.subtotal) ||
         dif(sol.total, dto.total);
-      if (cambiaFactura || (dto.idCategoria ?? sol.idCategoria) !== sol.idCategoria)
+      if (cambiaFactura)
         throw new BadRequestException(
-          'En un pago de factura PPD solo se puede cambiar el concepto: la cuenta es la de la factura.',
+          'En un pago de factura PPD solo se pueden cambiar la cuenta y el concepto; los demás datos vienen de la factura.',
         );
+      if (cambiaCuenta) {
+        if (!sol.idCxpPPD)
+          throw new BadRequestException(
+            'Este pago no está ligado a una factura PPD registrada; no se puede cambiar su cuenta. Avise a soporte.',
+          );
+        await this.cambiarCuentaPpd(sol.idCxpPPD, dto.idCategoria, db);
+      }
     }
 
     const { error } = await db
@@ -729,6 +740,98 @@ export class SolicitudesService {
     if (error) {
       this.logger.error(`Error editando cxp ${idCxp}: ${error.message}`);
       throw new InternalServerErrorException('No se pudo actualizar la solicitud.');
+    }
+  }
+
+  /**
+   * Corrige la cuenta de una factura PPD y de sus pagos en Guardado, para que la factura
+   * nunca quede repartida entre dos cuentas. Solo si ningún otro pago está enviado,
+   * aprobado o pagado: un enviado ya está en manos del aprobador de la cuenta actual y un
+   * aprobado ya apartó el presupuesto en ella. Al cambiar la cuenta, la BD reasigna el
+   * aprobador del pago (trigger `trigger_cxp_actualizar_gerente`).
+   */
+  private async cambiarCuentaPpd(
+    idCxpPPD: string,
+    idCategoria: string,
+    db: ReturnType<SupabaseService['comoActor']>,
+  ): Promise<void> {
+    await this.responsableDeCategoria(idCategoria); // existe y tiene aprobador
+
+    const { data: factura, error: fErr } = await this.supabase.admin
+      .from('cxp_ppd')
+      .select('idCategoria, status')
+      .eq('idCxpPPD', idCxpPPD)
+      .maybeSingle();
+    if (fErr) throw new InternalServerErrorException(fErr.message);
+    if (!factura || factura.status === false)
+      throw new NotFoundException('Factura PPD no encontrada.');
+
+    const pagosVivos = async () => {
+      const { data, error } = await this.supabase.admin
+        .from('cxp')
+        .select('idCxp, idEstado, idCategoria, uidGerente')
+        .eq('idCxpPPD', idCxpPPD)
+        .eq('status', true);
+      if (error) throw new InternalServerErrorException(error.message);
+      return (data ?? []).filter((p) => p.idEstado !== 3); // rechazado: ya no cuenta
+    };
+    const antes = await pagosVivos();
+    if (antes.some((p) => (p.idEstado ?? 0) > 2))
+      throw new BadRequestException(
+        'No se puede cambiar la cuenta: otro pago de esta factura ya está aprobado o pagado y su presupuesto está apartado en la cuenta actual.',
+      );
+    if (antes.some((p) => p.idEstado === 2))
+      throw new BadRequestException(
+        'No se puede cambiar la cuenta: otro pago de esta factura está enviado a aprobación. Pida que se lo devuelvan e intente de nuevo.',
+      );
+
+    const actualizarPagos = async (
+      ids: string[],
+      cambio: { idCategoria: string } | { uidGerente: string },
+    ) => {
+      const { error } = await db.from('cxp').update(cambio).in('idCxp', ids).eq('idEstado', 1);
+      return error;
+    };
+    const actualizarFactura = async (cuenta: string) => {
+      const { error } = await db
+        .from('cxp_ppd')
+        .update({ idCategoria: cuenta })
+        .eq('idCxpPPD', idCxpPPD);
+      return error;
+    };
+    // Deja cada pago con su cuenta y su aprobador anteriores, y la factura con la suya.
+    const deshacer = async () => {
+      for (const p of antes) {
+        if (!p.idCategoria) continue;
+        let e = await actualizarPagos([p.idCxp], { idCategoria: p.idCategoria });
+        // Aparte: al cambiar la cuenta, el trigger pone al responsable de la cuenta y
+        // borraría un aprobador asignado a mano.
+        if (!e && p.uidGerente) e = await actualizarPagos([p.idCxp], { uidGerente: p.uidGerente });
+        if (e) this.logger.error(`No se pudo revertir la cuenta de ${p.idCxp}: ${e.message}`);
+      }
+      const e = await actualizarFactura(factura.idCategoria);
+      if (e) this.logger.error(`No se pudo revertir la cuenta de ${idCxpPPD}: ${e.message}`);
+    };
+
+    // Primero la factura: si el proceso se corta a la mitad, el pago conserva la cuenta
+    // anterior y volver a guardar repite el cambio completo.
+    const err =
+      (await actualizarFactura(idCategoria)) ??
+      (await actualizarPagos(antes.map((p) => p.idCxp), { idCategoria }));
+    if (err) {
+      this.logger.error(`Error cambiando la cuenta de ${idCxpPPD}: ${err.message}`);
+      await deshacer();
+      throw new InternalServerErrorException('No se pudo cambiar la cuenta de la factura.');
+    }
+
+    // Verificación posterior (concurrencia): si mientras tanto se envió o se capturó un
+    // pago con la cuenta anterior, la factura quedaría repartida en dos cuentas. El caso
+    // inverso (el pago se inserta después de esta lectura) lo cubre `PpdService.nuevaParcial`.
+    if ((await pagosVivos()).some((p) => p.idCategoria !== idCategoria)) {
+      await deshacer();
+      throw new ConflictException(
+        'Otro pago de esta factura cambió al mismo tiempo. Actualice la pantalla e intente de nuevo.',
+      );
     }
   }
 

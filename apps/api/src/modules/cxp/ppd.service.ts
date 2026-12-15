@@ -847,21 +847,31 @@ export class PpdService {
     // el mismo saldo e insertar entre las dos más de lo disponible. Se relee el saldo con
     // la fila ya insertada; si se pasó, se deshace ESTA parcial (fila + su comentario).
     // Si las dos pasaron a la vez, se deshacen ambas y cada una recibe 409: es seguro y
-    // el usuario solo reintenta.
+    // el usuario solo reintenta. También se relee la cuenta: si la corrigieron mientras se
+    // insertaba (`SolicitudesService.editar`), este pago quedaría en la cuenta anterior.
     const db = this.supabase.comoActor(actorUid);
     const despues = await this.saldoDe(idCxpPPD);
-    if (despues.disponible < -0.01) {
+    const { data: actual, error: aErr } = await this.supabase.admin
+      .from('cxp_ppd')
+      .select('idCategoria')
+      .eq('idCxpPPD', idCxpPPD)
+      .maybeSingle();
+    if (aErr) throw new InternalServerErrorException(aErr.message);
+    const sinSaldo = despues.disponible < -0.01;
+    if (sinSaldo || actual?.idCategoria !== idCategoria) {
       const { error: cErr } = await db.from('cxpComentarios').delete().eq('idCxP', res.idCxp);
       const { error: xErr } = await db.from('cxp').delete().eq('idCxp', res.idCxp);
       if (cErr || xErr) {
         this.logger.error(
-          `No se pudo deshacer la parcial ${res.idCxp} que excedió el saldo: ${(xErr ?? cErr)?.message}`,
+          `No se pudo deshacer la parcial ${res.idCxp} (saldo o cuenta cambiaron): ${(xErr ?? cErr)?.message}`,
         );
         throw new InternalServerErrorException('No se pudo registrar la solicitud parcial.');
       }
       await this.actualizarContador(idCxpPPD, db);
       throw new ConflictException(
-        'Otro pago de esta factura se registró al mismo tiempo y ya no alcanza el saldo disponible. Revise el saldo e intente de nuevo.',
+        sinSaldo
+          ? 'Otro pago de esta factura se registró al mismo tiempo y ya no alcanza el saldo disponible. Revise el saldo e intente de nuevo.'
+          : 'La cuenta de esta factura se corrigió al mismo tiempo. Actualice la pantalla e intente de nuevo.',
       );
     }
 

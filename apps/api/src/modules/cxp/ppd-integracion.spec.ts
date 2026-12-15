@@ -403,6 +403,176 @@ describe('eliminar(): parcialidades PPD', () => {
 });
 
 // ============================================================================================
+// 3 bis. editar(): corregir la cuenta de un pago PPD devuelto (Jereff, 2026-12-15)
+// ============================================================================================
+describe('editar(): corregir la cuenta de una factura PPD', () => {
+  const CUENTAS = [
+    { idCategoria: 'C1', uidResponsable: 'GERENTE-1' },
+    { idCategoria: 'C2', uidResponsable: 'GERENTE-2' },
+    { idCategoria: 'C3', uidResponsable: null },
+  ];
+  const conCuentas = (cxp: Fila[], m: Fila = {}) =>
+    montar({ tablas: { PresCategorias: CUENTAS, cxp_ppd: [maestro(m)], cxp } });
+  const edicion = (extra: Record<string, unknown> = {}) =>
+    ({
+      idProveedor: 'P1',
+      nombreProveedor: 'Proveedor SA',
+      nomCFDI: 'Proveedor SA',
+      idCategoria: 'C2',
+      concepto: 'Servicio corregido',
+      folio: UUID,
+      subtotal: 2500,
+      total: 3000,
+      moneda: 'MXN',
+      fecCFDI: null,
+      ...extra,
+    }) as Parameters<SolicitudesService['editar']>[1];
+  const cuentaDe = (t: ReturnType<typeof montar>, id: string) =>
+    filasCxp(t).find((f) => f['idCxp'] === id)!['idCategoria'];
+  const cuentaFactura = (t: ReturnType<typeof montar>) => t.ctx.tablas['cxp_ppd']![0]!['idCategoria'];
+
+  it('pago devuelto (Guardado): cambia la cuenta del pago y de la factura, y el concepto', async () => {
+    const t = conCuentas([parcial('X1', { idEstado: 1 })]);
+    await t.solicitudes.editar('X1', edicion(), UID);
+    assert.equal(cuentaDe(t, 'X1'), 'C2');
+    assert.equal(cuentaFactura(t), 'C2');
+    assert.equal(filasCxp(t)[0]!['concepto'], 'Servicio corregido');
+    assert.equal(filasCxp(t)[0]!['total'], 3000);
+  });
+
+  it('otro pago en Guardado también cambia; uno rechazado conserva la suya y otra factura no se toca', async () => {
+    const t = conCuentas([
+      parcial('X1', { idEstado: 1 }),
+      parcial('X2', { idEstado: 1, folio: `${UUID}-1` }),
+      parcial('X3', { idEstado: 3, folio: `${UUID}-2` }),
+      parcial('Y1', { idEstado: 2, idCxpPPD: 'M2', folio: UUID2 }),
+    ]);
+    await t.solicitudes.editar('X1', edicion(), UID);
+    assert.deepEqual(['X1', 'X2', 'Y1'].map((i) => cuentaDe(t, i)), ['C2', 'C2', 'C1']);
+    assert.equal(cuentaDe(t, 'X3'), 'C1');
+  });
+
+  it('si otro pago está enviado, aprobado o pagado (2, 4, 5, 6, 7, 99) → 400 y no cambia nada', async () => {
+    for (const idEstado of [2, 4, 5, 6, 7, 99]) {
+      const t = conCuentas([
+        parcial('X1', { idEstado: 1 }),
+        parcial('X2', { idEstado, folio: `${UUID}-1` }),
+      ]);
+      const e = await rechazo(t.solicitudes.editar('X1', edicion(), UID));
+      assert.ok(e instanceof BadRequestException, `estado ${idEstado}`);
+      assert.match(textoDe(e), idEstado === 2 ? /enviado a aprobación/ : /aprobado o pagado/);
+      assert.deepEqual([cuentaDe(t, 'X1'), cuentaDe(t, 'X2'), cuentaFactura(t)], ['C1', 'C1', 'C1']);
+      assert.notEqual(filasCxp(t)[0]!['concepto'], 'Servicio corregido');
+    }
+  });
+
+  it('un pago que no está en Guardado o es de otro usuario no se edita (sin cambio)', async () => {
+    const t = conCuentas([parcial('X1', { idEstado: 2 })]);
+    assert.ok((await rechazo(t.solicitudes.editar('X1', edicion(), UID))) instanceof BadRequestException);
+    const t2 = conCuentas([parcial('X1', { idEstado: 1, uidr: 'OTRO' })]);
+    assert.equal(((await rechazo(t2.solicitudes.editar('X1', edicion(), UID))) as HttpException).getStatus(), 403);
+    assert.deepEqual([cuentaFactura(t), cuentaFactura(t2)], ['C1', 'C1']);
+  });
+
+  it('cuenta inexistente, «-» o sin aprobador → 400 y no cambia nada', async () => {
+    for (const idCategoria of ['NO-EXISTE', '-', 'C3']) {
+      const t = conCuentas([parcial('X1', { idEstado: 1 })]);
+      const e = await rechazo(t.solicitudes.editar('X1', edicion({ idCategoria }), UID));
+      assert.ok(e instanceof BadRequestException, idCategoria);
+      assert.deepEqual([cuentaDe(t, 'X1'), cuentaFactura(t)], ['C1', 'C1']);
+    }
+  });
+
+  it('monto, folio, proveedor y moneda siguen bloqueados aunque también cambie la cuenta', async () => {
+    for (const extra of [{ total: 1 }, { subtotal: 1 }, { folio: 'X' }, { idProveedor: 'P9' }, { moneda: 'USD' }]) {
+      const t = conCuentas([parcial('X1', { idEstado: 1 })]);
+      const e = await rechazo(t.solicitudes.editar('X1', edicion(extra), UID));
+      assert.ok(e instanceof BadRequestException, JSON.stringify(extra));
+      assert.deepEqual([cuentaDe(t, 'X1'), cuentaFactura(t)], ['C1', 'C1']);
+    }
+  });
+
+  it('sin cambiar la cuenta, el concepto se edita aunque haya otro pago pagado (sin cambio)', async () => {
+    const t = conCuentas([
+      parcial('X1', { idEstado: 1 }),
+      parcial('X2', { idEstado: 6, folio: `${UUID}-1` }),
+    ]);
+    await t.solicitudes.editar('X1', edicion({ idCategoria: 'C1' }), UID);
+    assert.equal(filasCxp(t)[0]!['concepto'], 'Servicio corregido');
+  });
+
+  /** Ejecuta `fn` justo antes de la n-ésima escritura del usuario sobre `tabla`. */
+  const alEscribir = (t: ReturnType<typeof montar>, tabla: string, n: number, fn: () => void) => {
+    const sup = t.supabase as unknown as { comoActor: (u: string) => { from: (x: string) => unknown } };
+    const original = sup.comoActor.bind(sup);
+    let k = 0;
+    sup.comoActor = (u) => {
+      const c = original(u);
+      const from = c.from.bind(c);
+      c.from = (x) => {
+        if (x === tabla && ++k === n) fn();
+        return from(x);
+      };
+      return c;
+    };
+  };
+
+  it('concurrencia: otro pago se envía durante el cambio → 409, y vuelven la cuenta y el aprobador asignado a mano', async () => {
+    const t = conCuentas([
+      parcial('X1', { idEstado: 1, uidGerente: 'A-MANO' }),
+      parcial('X2', { idEstado: 1, folio: `${UUID}-1` }),
+    ]);
+    alEscribir(t, 'cxp', 1, () => {
+      filasCxp(t).find((f) => f['idCxp'] === 'X2')!['idEstado'] = 2;
+    });
+    const e = await rechazo(t.solicitudes.editar('X1', edicion(), UID));
+    assert.ok(e instanceof ConflictException);
+    assert.deepEqual([cuentaDe(t, 'X1'), cuentaDe(t, 'X2'), cuentaFactura(t)], ['C1', 'C1', 'C1']);
+    // El trigger de la BD no corre aquí: se comprueba que la reversión reescribe al aprobador DESPUÉS de la cuenta.
+    const cambios = t.ctx.escrituras.filter((w) => w.tabla === 'cxp').map((w) => w.fila);
+    assert.deepEqual(cambios.slice(1, 3), [{ idCategoria: 'C1' }, { uidGerente: 'A-MANO' }]);
+  });
+
+  it('corte a la mitad (la factura cambió y el pago no): volver a guardar lo repara', async () => {
+    const t = conCuentas([parcial('X1', { idEstado: 1 })]);
+    alEscribir(t, 'cxp', 1, () => {
+      throw new Error('proceso caído');
+    });
+    await rechazo(t.solicitudes.editar('X1', edicion(), UID));
+    assert.deepEqual([cuentaDe(t, 'X1'), cuentaFactura(t)], ['C1', 'C2']);
+    await t.solicitudes.editar('X1', edicion(), UID);
+    assert.deepEqual([cuentaDe(t, 'X1'), cuentaFactura(t)], ['C2', 'C2']);
+  });
+
+  it('pago nuevo capturado mientras se corrige la cuenta → 409 y no queda en la cuenta anterior', async () => {
+    const t = conCuentas([parcial('X1', { idEstado: 1 })]);
+    const original = t.solicitudes.responsableDeCategoria.bind(t.solicitudes);
+    let hecho = false;
+    t.solicitudes.responsableDeCategoria = async (c: string) => {
+      if (!hecho) {
+        hecho = true; // nuevaParcial ya leyó C1; ahora se corrige a C2 antes de que inserte
+        await t.solicitudes.editar('X1', edicion(), UID);
+      }
+      return original(c);
+    };
+    const e = await rechazo(t.ppd.nuevaParcial('M1', dto(1000), UID));
+    assert.ok(e instanceof ConflictException);
+    assert.match(textoDe(e), /cuenta de esta factura se corrigió/);
+    assert.deepEqual(filasCxp(t).map((f) => [f['idCxp'], f['idCategoria']]), [['X1', 'C2']]);
+    assert.equal(cuentaFactura(t), 'C2');
+  });
+
+  it('recorrido completo: aprobado → devuelto desde Solicitudes pendientes → corregir cuenta → reenviar', async () => {
+    const t = conCuentas([parcial('X1', { idEstado: 4 })]);
+    await t.pendientes.devolver('X1', 'CARLOS');
+    await t.solicitudes.editar('X1', edicion(), UID);
+    await t.solicitudes.enviar('X1', UID);
+    assert.equal(filasCxp(t)[0]!['idEstado'], 2);
+    assert.deepEqual([cuentaDe(t, 'X1'), cuentaFactura(t)], ['C2', 'C2']);
+  });
+});
+
+// ============================================================================================
 // 4. devolver() 3→1 en PPD
 // ============================================================================================
 describe('devolver(): transición rechazada → guardado', () => {

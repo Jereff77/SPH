@@ -223,7 +223,8 @@ class Consulta implements PromiseLike<Resultado> {
     }
 
     // select
-    let filas = [...coinciden];
+    // Copias, como PostgREST: una escritura posterior no debe alterar lo ya leído.
+    let filas = coinciden.map((f) => ({ ...f }));
     for (const o of [...this.orden].reverse()) {
       filas.sort((a, b) => {
         const x = String(a[o.col] ?? '');
