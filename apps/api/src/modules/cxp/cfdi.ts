@@ -118,6 +118,18 @@ function limpiarBom(xml: string): string {
   return xml.charCodeAt(0) === 0xfeff ? xml.slice(1) : xml;
 }
 
+/**
+ * Avisa con claridad si el archivo es un ZIP al que le cambiaron la extensión a .xml (caso
+ * real: factura de un proveedor, 2026-12-15). Solo mira la firma inicial: NUNCA se
+ * descomprime un archivo recibido.
+ */
+function rechazarZip(xml: string): void {
+  if (['PK\u0003\u0004', 'PK\u0005\u0006', 'PK\u0007\u0008'].some((firma) => xml.startsWith(firma)))
+    throw new Error(
+      'Este archivo es un ZIP, no un XML, aunque su nombre termine en .xml. Por seguridad no lo abra: pida al proveedor el XML original, sin comprimir.',
+    );
+}
+
 interface ImpuestosNodo {
   Traslados?: { Traslado?: Record<string, unknown>[] };
   Retenciones?: { Retencion?: Record<string, unknown>[] };
@@ -149,6 +161,7 @@ export function baseGastoCfdi(cfdi: Pick<CfdiData, 'subtotal' | 'descuento'>): n
 
 /** Parsea el contenido XML de un CFDI 4.0. Lanza Error si no es un CFDI válido. */
 export function parsearCfdi(xml: string): CfdiData {
+  rechazarZip(xml);
   let root: Record<string, unknown>;
   try {
     const doc = parser.parse(limpiarBom(xml)) as Record<string, unknown>;
@@ -365,6 +378,7 @@ export interface ComplementoPagoData {
 
 /** Parsea un CFDI de tipo Pago (REP). Lanza Error si no es un complemento válido. */
 export function parsearComplementoPago(xml: string): ComplementoPagoData {
+  rechazarZip(xml);
   let root: Record<string, unknown>;
   try {
     const doc = parser.parse(limpiarBom(xml)) as Record<string, unknown>;

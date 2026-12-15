@@ -605,6 +605,10 @@ export class PpdService {
           'Se registraron otros pagos de esta factura al mismo tiempo y no se pudo asignar el folio. Intente de nuevo.',
         );
       }
+      if (error.code === '23503')
+        throw new ConflictException(
+          'La factura se eliminó al mismo tiempo. Actualice la pantalla; si la necesita, vuelva a subirla.',
+        );
       mapearErrorCxp(error); // traduce errores de trigger CxP (p. ej. periodo cerrado) a 400/403 claros
       this.logger.error(`Error creando parcial PPD: ${error.message}`);
       throw new InternalServerErrorException('No se pudo crear la solicitud parcial.');
@@ -849,33 +853,42 @@ export class PpdService {
     // Si las dos pasaron a la vez, se deshacen ambas y cada una recibe 409: es seguro y
     // el usuario solo reintenta. También se relee la cuenta: si la corrigieron mientras se
     // insertaba (`SolicitudesService.editar`), este pago quedaría en la cuenta anterior.
+    // El contador se sube ANTES de releer: `SolicitudesService.eliminar` solo borra una factura
+    // con el contador en 0, así que o ve este pago o aquí se detecta que la factura ya no existe.
     const db = this.supabase.comoActor(actorUid);
+    await this.actualizarContador(idCxpPPD, db);
     const despues = await this.saldoDe(idCxpPPD);
     const { data: actual, error: aErr } = await this.supabase.admin
       .from('cxp_ppd')
-      .select('idCategoria')
+      .select('idCategoria, numPagos')
       .eq('idCxpPPD', idCxpPPD)
       .maybeSingle();
     if (aErr) throw new InternalServerErrorException(aErr.message);
-    const sinSaldo = despues.disponible < -0.01;
-    if (sinSaldo || actual?.idCategoria !== idCategoria) {
+    const sinSaldo = !!actual && despues.disponible < -0.01;
+    // Contador en 0 con este pago ya insertado: falló su escritura o una eliminación simultánea
+    // lo pisó. Sin él, esa eliminación podría borrar la factura y, en cascada, este pago.
+    const sinContador = (actual?.numPagos ?? 0) < 1;
+    if (sinSaldo || sinContador || actual?.idCategoria !== idCategoria) {
       const { error: cErr } = await db.from('cxpComentarios').delete().eq('idCxP', res.idCxp);
       const { error: xErr } = await db.from('cxp').delete().eq('idCxp', res.idCxp);
       if (cErr || xErr) {
         this.logger.error(
-          `No se pudo deshacer la parcial ${res.idCxp} (saldo o cuenta cambiaron): ${(xErr ?? cErr)?.message}`,
+          `No se pudo deshacer la parcial ${res.idCxp} (la factura cambió): ${(xErr ?? cErr)?.message}`,
         );
         throw new InternalServerErrorException('No se pudo registrar la solicitud parcial.');
       }
       await this.actualizarContador(idCxpPPD, db);
+      if (!actual)
+        throw new ConflictException(
+          'La factura se eliminó al mismo tiempo. Actualice la pantalla; si la necesita, vuelva a subirla.',
+        );
       throw new ConflictException(
         sinSaldo
           ? 'Otro pago de esta factura se registró al mismo tiempo y ya no alcanza el saldo disponible. Revise el saldo e intente de nuevo.'
-          : 'La cuenta de esta factura se corrigió al mismo tiempo. Actualice la pantalla e intente de nuevo.',
+          : 'Esta factura cambió al mismo tiempo. Actualice la pantalla e intente de nuevo.',
       );
     }
 
-    await this.actualizarContador(idCxpPPD, db);
     return res;
   }
 

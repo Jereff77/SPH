@@ -231,5 +231,5 @@ export const solicitudesApi = {
   editar: (idCxp: string, dto: EditarSolicitudDto) =>
     api.patch<{ ok: true }>(`/cxp/solicitudes/${idCxp}`, dto),
   eliminar: (idCxp: string) =>
-    api.delete<{ ok: true }>(`/cxp/solicitudes/${idCxp}`),
+    api.delete<{ ok: true; facturaConservada: boolean }>(`/cxp/solicitudes/${idCxp}`),
 };

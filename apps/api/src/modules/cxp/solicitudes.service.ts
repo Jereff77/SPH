@@ -296,9 +296,26 @@ export class SolicitudesService {
    * factura (el maestro `cxp_ppd` y todas sus parcialidades comparten XML/PDF) y borrarlos
    * dejaría a la factura sin comprobante. En su lugar se recuenta `numPagos` del maestro.
    */
-  async eliminar(idCxp: string, actorUid: string): Promise<void> {
+  async eliminar(idCxp: string, actorUid: string): Promise<{ facturaConservada: boolean }> {
     const sol = await this.editable(idCxp, actorUid);
     const db = this.supabase.comoActor(actorUid);
+
+    // Exige que siga en Guardado: pudo enviarse después de leerla.
+    const { data: borradas, error } = await db
+      .from('cxp')
+      .delete()
+      .eq('idCxp', idCxp)
+      .eq('idEstado', 1)
+      .select('idCxp');
+    if (error) {
+      this.logger.error(`Error eliminando cxp ${idCxp}: ${error.message}`);
+      throw new InternalServerErrorException('No se pudo eliminar la solicitud.');
+    }
+    if (!borradas?.length)
+      throw new ConflictException(
+        'La solicitud cambió al mismo tiempo y no se eliminó. Actualice la pantalla e intente de nuevo.',
+      );
+    await db.from('cxpComentarios').delete().eq('idCxP', idCxp);
 
     if (!sol.idCxpPPD) {
       for (const url of [sol.urlCFDI, sol.urlXLM]) {
@@ -314,17 +331,54 @@ export class SolicitudesService {
       }
     }
 
-    await db.from('cxpComentarios').delete().eq('idCxP', idCxp);
-    const { error } = await db.from('cxp').delete().eq('idCxp', idCxp);
-    if (error) {
-      this.logger.error(`Error eliminando cxp ${idCxp}: ${error.message}`);
-      throw new InternalServerErrorException('No se pudo eliminar la solicitud.');
-    }
-
     if (sol.idCxpPPD) {
       const err = await recontarNumPagosPpd(this.supabase.admin, db, sol.idCxpPPD);
       if (err) this.logger.warn(`No se pudo recontar numPagos de ${sol.idCxpPPD}: ${err}`);
+      return { facturaConservada: await this.eliminarFacturaPpdSinPagos(sol.idCxpPPD, actorUid, db) };
     }
+    return { facturaConservada: false };
+  }
+
+  /**
+   * Tras eliminar el último pago de una factura PPD, elimina también la factura para que se
+   * pueda volver a subir (antes quedaba registrada y la nueva carga se rechazaba). Solo si
+   * la subió quien elimina, no le queda NINGÚN pago (ni rechazado ni dado de baja) y no
+   * tiene monto aplicado. Los archivos se conservan: la nueva carga los reemplaza.
+   *
+   * La FK de `cxp` borra en cascada, así que un pago nuevo simultáneo no debe perderse: el
+   * contador ya se puso en 0 ANTES de esta lectura y el borrado exige que siga en 0;
+   * `PpdService.nuevaParcial` lo sube al insertar y después comprueba que la factura exista.
+   * La solicitud ya se eliminó: si algo falla aquí no se lanza error y la factura permanece.
+   * Devuelve `true` si la factura se quedó registrada SIN pagos, para avisarle al usuario.
+   */
+  private async eliminarFacturaPpdSinPagos(
+    idCxpPPD: string,
+    actorUid: string,
+    db: ReturnType<SupabaseService['comoActor']>,
+  ): Promise<boolean> {
+    const { count, error: cErr } = await this.supabase.admin
+      .from('cxp')
+      .select('idCxp', { count: 'exact', head: true })
+      .eq('idCxpPPD', idCxpPPD);
+    const { data: factura, error: fErr } = await this.supabase.admin
+      .from('cxp_ppd')
+      .select('uidr, montoAplicado')
+      .eq('idCxpPPD', idCxpPPD)
+      .maybeSingle();
+    if (cErr || fErr) {
+      this.logger.warn(`No se revisó si ${idCxpPPD} quedó sin pagos: ${(cErr ?? fErr)?.message}`);
+      return count === 0;
+    }
+    if (count !== 0 || !factura) return false;
+    if (factura.uidr !== actorUid || (factura.montoAplicado ?? 0) !== 0) return true;
+    const { data: borradas, error } = await db
+      .from('cxp_ppd')
+      .delete()
+      .eq('idCxpPPD', idCxpPPD)
+      .eq('numPagos', 0)
+      .select('idCxpPPD');
+    if (error) this.logger.warn(`No se pudo eliminar la factura PPD ${idCxpPPD}: ${error.message}`);
+    return !borradas?.length;
   }
 
   /** Envía la solicitud a aprobación (idEstado 1 -> 2) + comentario. */

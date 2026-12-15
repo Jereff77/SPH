@@ -56,6 +56,7 @@ export function SolicitudesPage() {
   const [editarDe, setEditarDe] = useState<SolicitudCxP | null>(null);
   const [comentariosDe, setComentariosDe] = useState<SolicitudCxP | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
   const [menuTipos, setMenuTipos] = useState(false);
   const [tipoAlta, setTipoAlta] = useState<string | null>(null);
 
@@ -91,9 +92,16 @@ export function SolicitudesPage() {
 
   const mEliminar = useMutation({
     mutationFn: (id: string) => solicitudesApi.eliminar(id),
-    onSuccess: () => {
+    onMutate: () => setAviso(null),
+    onSuccess: ({ facturaConservada }) => {
       setError(null);
+      if (facturaConservada)
+        setAviso(
+          'La solicitud se eliminó, pero su factura PPD sigue registrada. Para usarla, entra a «Solicitudes de Pago PPD» y pulsa «Solicitar pago».',
+        );
       invalidar();
+      void queryClient.invalidateQueries({ queryKey: ['cxp-ppd'] });
+      void queryClient.invalidateQueries({ queryKey: ['cxp-ppd-detalle'] });
     },
     onError: onErr,
   });
@@ -115,7 +123,10 @@ export function SolicitudesPage() {
     onEliminar: (s) => {
       if (
         window.confirm(
-          `¿Eliminar la solicitud${s.folio ? ` ${s.folio}` : ''}? Esta acción no se puede deshacer.`,
+          `¿Eliminar la solicitud${s.folio ? ` ${s.folio}` : ''}? Esta acción no se puede deshacer.` +
+            (s.diferido
+              ? '\n\nSi es el único pago de esta factura PPD, también se eliminará la factura; podrás volver a subirla cuando el periodo de captura esté abierto.\n\nSi solo está mal la cuenta, cancela y usa Editar.'
+              : ''),
         )
       )
         mEliminar.mutate(s.idCxp);
@@ -157,6 +168,10 @@ export function SolicitudesPage() {
           </button>
         </div>
       </div>
+
+      {aviso && (
+        <div className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">{aviso}</div>
+      )}
 
       {(error || isError) && (
         <div className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">

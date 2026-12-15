@@ -141,6 +141,10 @@ export class AprobacionService {
       throw new BadRequestException(
         'La solicitud ya fue procesada (rechazada/aprobada).',
       );
+    if (data.idEstado !== 2)
+      throw new BadRequestException(
+        'La solicitud ya no está enviada a aprobación (se devolvió). Actualice la pantalla.',
+      );
     return data;
   }
 

@@ -359,15 +359,164 @@ describe('eliminar(): parcialidades PPD', () => {
     assert.equal(t.ctx.tablas['cxp_ppd']![0]!['numPagos'], 1);
   });
 
-  it('eliminar la ÚNICA parcial deja numPagos en 0 y conserva el maestro con sus archivos', async () => {
+  it('eliminar la ÚNICA solicitud elimina también la factura (conserva los archivos)', async () => {
     const t = montar({
       tablas: { cxp_ppd: [maestro({ numPagos: 1 })], cxp: [parcial('X1', { idEstado: 1 })] },
     });
-    await t.solicitudes.eliminar('X1', UID);
+    assert.deepEqual(await t.solicitudes.eliminar('X1', UID), { facturaConservada: false });
     assert.equal(filasCxp(t).length, 0);
-    assert.equal(t.ctx.tablas['cxp_ppd']!.length, 1);
-    assert.equal(t.ctx.tablas['cxp_ppd']![0]!['numPagos'], 0);
+    assert.equal(t.ctx.tablas['cxp_ppd']!.length, 0);
     assert.deepEqual(t.ctx.storage.removidos, []);
+    const borrado = t.ctx.escrituras.find((w) => w.tabla === 'cxp_ppd' && w.tipo === 'delete');
+    assert.equal(borrado?.uid, UID, 'queda auditado a nombre de quien elimina');
+  });
+
+  it('otra factura no se toca al eliminar la única solicitud de esta', async () => {
+    const t = montar({
+      tablas: {
+        cxp_ppd: [maestro(), maestro({ idCxpPPD: 'M2', folio: UUID2, numPagos: 0 })],
+        cxp: [parcial('X1', { idEstado: 1 })],
+      },
+    });
+    await t.solicitudes.eliminar('X1', UID);
+    assert.deepEqual(t.ctx.tablas['cxp_ppd']!.map((f) => f['idCxpPPD']), ['M2']);
+  });
+
+  it('la factura se conserva si le queda otro pago (incluso rechazado o dado de baja)', async () => {
+    for (const otro of [{ idEstado: 1 }, { idEstado: 2 }, { idEstado: 3 }, { idEstado: 6 }, { idEstado: 1, status: false }]) {
+      const t = montar({
+        tablas: {
+          cxp_ppd: [maestro({ numPagos: 2 })],
+          cxp: [parcial('X1', { idEstado: 1 }), parcial('X2', { folio: `${UUID}-1`, ...otro })],
+        },
+      });
+      await t.solicitudes.eliminar('X1', UID);
+      assert.equal(t.ctx.tablas['cxp_ppd']!.length, 1, JSON.stringify(otro));
+      assert.deepEqual(filasCxp(t).map((f) => f['idCxp']), ['X2']);
+    }
+  });
+
+  it('la factura se conserva si la subió otra persona o si tiene monto aplicado', async () => {
+    for (const m of [{ uidr: 'OTRO' }, { montoAplicado: 500 }]) {
+      const t = montar({ tablas: { cxp_ppd: [maestro(m)], cxp: [parcial('X1', { idEstado: 1 })] } });
+      assert.deepEqual(await t.solicitudes.eliminar('X1', UID), { facturaConservada: true }, 'la pantalla avisa');
+      assert.equal(filasCxp(t).length, 0);
+      assert.equal(t.ctx.tablas['cxp_ppd']!.length, 1, JSON.stringify(m));
+      assert.equal(t.ctx.tablas['cxp_ppd']![0]!['numPagos'], 0);
+    }
+  });
+
+  it('una solicitud enviada o aprobada no se elimina, ni su factura', async () => {
+    for (const idEstado of [2, 4, 6]) {
+      const t = montar({ tablas: { cxp_ppd: [maestro()], cxp: [parcial('X1', { idEstado })] } });
+      assert.ok((await rechazo(t.solicitudes.eliminar('X1', UID))) instanceof BadRequestException);
+      assert.deepEqual([filasCxp(t).length, t.ctx.tablas['cxp_ppd']!.length], [1, 1]);
+    }
+  });
+
+  it('si la solicitud se envía justo antes de borrarla → 409 y no se pierde nada', async () => {
+    const t = montar({
+      tablas: {
+        cxp_ppd: [maestro()],
+        cxp: [parcial('X1', { idEstado: 1 })],
+        cxpComentarios: [{ idCxpComentarios: 'K1', idCxP: 'X1' }],
+      },
+    });
+    const sup = t.supabase as unknown as { comoActor: (u: string) => unknown };
+    const original = sup.comoActor.bind(sup);
+    sup.comoActor = (u) => {
+      filasCxp(t)[0]!['idEstado'] = 2; // ya se leyó en Guardado
+      return original(u);
+    };
+    assert.ok((await rechazo(t.solicitudes.eliminar('X1', UID))) instanceof ConflictException);
+    assert.deepEqual(
+      [filasCxp(t).length, t.ctx.tablas['cxp_ppd']!.length, t.ctx.tablas['cxpComentarios']!.length],
+      [1, 1, 1],
+    );
+  });
+
+  it('si el contador de la factura no se pudo subir, el pago nuevo se deshace con 409 (no queda expuesto al borrado)', async () => {
+    const t = montar({ tablas: { cxp_ppd: [maestro({ numPagos: 0 })], cxp: [] } });
+    const sup = t.supabase as unknown as { comoActor: (u: string) => { from: (x: string) => unknown } };
+    const original = sup.comoActor.bind(sup);
+    sup.comoActor = (u) => {
+      const c = original(u);
+      const from = c.from.bind(c);
+      c.from = (tabla) =>
+        tabla === 'cxp_ppd'
+          ? { update: () => ({ eq: () => Promise.resolve({ error: { message: 'falla simulada' } }) }) }
+          : from(tabla);
+      return c;
+    };
+    assert.ok((await rechazo(t.ppd.nuevaParcial('M1', dto(1000), UID))) instanceof ConflictException);
+    assert.equal(filasCxp(t).length, 0);
+  });
+
+  it('la factura se borró justo antes de insertar el pago (FK 23503) → 409 claro, no 500', async () => {
+    const t = montar({
+      tablas: { cxp_ppd: [maestro({ numPagos: 0 })], cxp: [] },
+      antesDeInsertar: (tabla) =>
+        tabla === 'cxp' ? { message: 'violates foreign key constraint "cxp_idCxpPPD_fkey"', code: '23503' } : null,
+    });
+    const e = await rechazo(t.ppd.nuevaParcial('M1', dto(1000), UID));
+    assert.ok(e instanceof ConflictException);
+    assert.match(textoDe(e), /se eliminó al mismo tiempo/);
+  });
+
+  it('aprobar o rechazar una solicitud que ya se devolvió a Guardado → 400 (pantalla vieja del aprobador)', async () => {
+    const t = montar({ tablas: { cxp_ppd: [maestro()], cxp: [parcial('X1', { idEstado: 1, uidGerente: 'G1' })] } });
+    for (const accion of [
+      () => t.aprobacion.aprobar('X1', '', 'G1'),
+      () => t.aprobacion.rechazar('X1', 'motivo', 'G1'),
+    ]) {
+      const e = await rechazo(accion());
+      assert.ok(e instanceof BadRequestException);
+      assert.match(textoDe(e), /ya no está enviada/);
+    }
+    assert.equal(filasCxp(t)[0]!['idEstado'], 1);
+    assert.equal(t.ctx.rpcs.length, 0, 'no se llegó a autorizar');
+  });
+
+  it('concurrencia: si entra un pago nuevo justo antes de borrar la factura, no se borra', async () => {
+    const t = montar({ tablas: { cxp_ppd: [maestro()], cxp: [parcial('X1', { idEstado: 1 })] } });
+    const sup = t.supabase as unknown as { comoActor: (u: string) => { from: (x: string) => unknown } };
+    const original = sup.comoActor.bind(sup);
+    let n = 0;
+    sup.comoActor = (u) => {
+      const c = original(u);
+      const from = c.from.bind(c);
+      c.from = (tabla) => {
+        // 1.ª escritura en la factura = contador; 2.ª = borrado: entre ambas entra un pago nuevo.
+        if (tabla === 'cxp_ppd' && ++n === 2) {
+          filasCxp(t).push(parcial('NUEVO'));
+          t.ctx.tablas['cxp_ppd']![0]!['numPagos'] = 1;
+        }
+        return from(tabla);
+      };
+      return c;
+    };
+    await t.solicitudes.eliminar('X1', UID);
+    assert.equal(n, 2);
+    assert.equal(t.ctx.tablas['cxp_ppd']!.length, 1);
+    assert.deepEqual(filasCxp(t).map((f) => f['idCxp']), ['NUEVO']);
+  });
+
+  it('concurrencia: si la factura se elimina mientras se captura otro pago → 409 y no queda pago suelto', async () => {
+    let hecho = false;
+    const t = montar({
+      tablas: { cxp_ppd: [maestro({ numPagos: 0 })], cxp: [] },
+      despuesDeInsertar: (tabla, _fila, tablas) => {
+        if (tabla !== 'cxp' || hecho) return;
+        hecho = true;
+        tablas['cxp_ppd'] = []; // la otra petición la borró (y la FK, en cascada, el pago)
+        tablas['cxp'] = [];
+      },
+    });
+    const e = await rechazo(t.ppd.nuevaParcial('M1', dto(1000), UID));
+    assert.ok(e instanceof ConflictException);
+    assert.match(textoDe(e), /se eliminó al mismo tiempo/);
+    assert.equal(filasCxp(t).length, 0);
+    assert.equal((t.ctx.tablas['cxpComentarios'] ?? []).length, 0);
   });
 
   it('una solicitud NORMAL (no PPD) sigue borrando sus archivos del storage (sin cambio)', async () => {
@@ -557,7 +706,7 @@ describe('editar(): corregir la cuenta de una factura PPD', () => {
     };
     const e = await rechazo(t.ppd.nuevaParcial('M1', dto(1000), UID));
     assert.ok(e instanceof ConflictException);
-    assert.match(textoDe(e), /cuenta de esta factura se corrigió/);
+    assert.match(textoDe(e), /factura cambió al mismo tiempo/);
     assert.deepEqual(filasCxp(t).map((f) => [f['idCxp'], f['idCategoria']]), [['X1', 'C2']]);
     assert.equal(cuentaFactura(t), 'C2');
   });

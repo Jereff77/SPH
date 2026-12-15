@@ -2,7 +2,7 @@
 //   pnpm --filter @erp/api test:unit
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { baseGastoCfdi, parsearCfdi } from './cfdi.ts';
+import { baseGastoCfdi, parsearCfdi, parsearComplementoPago } from './cfdi.ts';
 
 /** CFDI mínimo; `extra` agrega atributos al Comprobante y `impuestos` el nodo de impuestos. */
 function xml(extra: string, impuestos = ''): string {
@@ -48,5 +48,26 @@ describe('base del gasto del CFDI', () => {
   it('redondea a 2 decimales (sin ruido de punto flotante)', () => {
     assert.equal(baseGastoCfdi({ subtotal: 100.1, descuento: 0.2 }), 99.9);
     assert.equal(baseGastoCfdi({ subtotal: 0.3, descuento: 0.1 }), 0.2);
+  });
+});
+
+describe('archivo que no es un XML', () => {
+  /** Como lo lee el servidor: los bytes del archivo pasados a texto UTF-8. */
+  const comoTexto = (firma: number[]) =>
+    Buffer.from([...firma, 0x14, 0x00, 0xff, 0x9c, ...Buffer.from('FACTURA_TIMBRADO.xml')]).toString('utf8');
+
+  it('un ZIP renombrado a .xml da un aviso claro (factura y complemento de pago)', () => {
+    for (const firma of [[0x50, 0x4b, 3, 4], [0x50, 0x4b, 5, 6], [0x50, 0x4b, 7, 8]]) {
+      assert.throws(() => parsearCfdi(comoTexto(firma)), /es un ZIP, no un XML/);
+      assert.throws(() => parsearComplementoPago(comoTexto(firma)), /es un ZIP, no un XML/);
+    }
+  });
+
+  it('otro archivo que no es CFDI conserva su mensaje, y un CFDI normal (con o sin BOM) se lee igual', () => {
+    for (const texto of ['PK sin firma de ZIP', '<otro/>', ''])
+      assert.throws(() => parsearCfdi(texto), (e: Error) => !/ZIP/.test(e.message));
+    const bueno = xml('SubTotal="1000.00" Total="1160.00"');
+    assert.equal(parsearCfdi(bueno).subtotal, 1000);
+    assert.equal(parsearCfdi(`\ufeff${bueno}`).subtotal, 1000);
   });
 });

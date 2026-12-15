@@ -223,7 +223,7 @@ export class SolicitudesController {
     @CurrentUser() actor: AuthUser,
     @Param('idCxp') idCxp: string,
   ) {
-    await this.svc.eliminar(idCxp, actor.uid);
-    return { ok: true };
+    const { facturaConservada } = await this.svc.eliminar(idCxp, actor.uid);
+    return { ok: true, facturaConservada };
   }
 }
