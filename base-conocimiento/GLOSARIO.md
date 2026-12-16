@@ -78,11 +78,12 @@ palabras_clave: [inversionista, arrendatario, propietario, propiedad, nave, parq
   a través del backend (el token nunca se expone al frontend).
 - **Tipo de pago** (`pdpDetalle.tipoPago`): clasifica cada parcialidad de un plan de pagos de venta.
   Valores: **Anticipo**, **Parcialidad**, **Escrituración** (en BD `Escrituracion`). Editable desde Ventas →
-  Planes (doble clic). ⚠️ La pantalla **Escrituras** (Ventas) **ya no usa este tipo** desde v2.75.0: su estatus y
-  fecha viven en el plan (`pdp.escriturada` / `pdp.fechaEscrituracion`), y desde **v2.84.0** lista **todas las naves**.
-- **«Sin plan» (Ventas ▸ Escrituras):** etiqueta gris de una nave **sin plan de pagos activo**. No tiene interruptor ni
-  fecha porque la escrituración vive en el plan; al crearle uno la nave pasa sola a **Pendiente**. No cuenta como
-  escriturada ni como pendiente: son tarjetas aparte. Ver `modulos/inversionistas.md` §3b.
+  Planes (doble clic). ⚠️ La pantalla **Escrituras** (Ventas) **ya no usa este tipo** desde v2.75.0, y desde **v2.88.0** su estatus
+  y fecha viven en la **nave** (`naves.escriturada` / `naves.fechaEscrituracion`), no en el plan: **`pdp.escriturada` y
+  `pdp.fechaEscrituracion` están OBSOLETAS** (congeladas el 2026-12-16; no se leen ni se escriben).
+- **«Sin plan» (Ventas ▸ Escrituras):** chip gris junto al número de una nave **sin plan de pagos activo**. Es solo informativo: la
+  escrituración se captura igual (interruptor y fecha) porque vive en la nave, y **cuenta** como escriturada o pendiente en las
+  tarjetas. Crear el plan después no cambia su estatus. Ver `modulos/inversionistas.md` §3b.
 - **Saldo vencido / Cartera vencida:** monto de una parcialidad **ya vencida** (su `fecha` < hoy) que **no
   ha sido cubierta** por pagos (`monto − Σ pagos > 0`). Los **días de atraso** se cuentan desde la fecha de
   vencimiento de la parcialidad más antigua sin cubrir. Se usa en Ventas → **Dashboard** (naves con atrasos)

@@ -1,6 +1,12 @@
 import ExcelJS from 'exceljs';
 import { jsPDF } from 'jspdf';
 import { autoTable } from 'jspdf-autotable';
+import {
+  CONTENT_TYPE_PDF,
+  CONTENT_TYPE_XLSX,
+  textoPdf,
+  type LogoPdf,
+} from '../../common/utils/exportacion.js';
 import { fmtFechaCorta, fmtMonto } from './deposito.util.js';
 import {
   fmtFechaHora,
@@ -20,10 +26,9 @@ import {
  * título en azul y «Generado …» en gris, logo opcional arriba a la izquierda.
  */
 
-export interface LogoPdf {
-  datos: Uint8Array;
-  formato: 'PNG' | 'JPEG';
-}
+// Piezas comunes de las exportaciones (se re-exportan para no romper a quien las importaba de aquí).
+export { CONTENT_TYPE_PDF, CONTENT_TYPE_XLSX, textoPdf };
+export type { LogoPdf };
 
 export interface DatosExportacion {
   filas: TraspasoReporteRow[];
@@ -36,9 +41,6 @@ export interface DatosExportacion {
 }
 
 export const TITULO_REPORTE = 'Traspasos de depósito · Arrendatarios';
-export const CONTENT_TYPE_XLSX =
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-export const CONTENT_TYPE_PDF = 'application/pdf';
 
 /** Azul corporativo del encabezado de las tablas (`#1f2a4d`). */
 const AZUL: [number, number, number] = [31, 42, 77];
@@ -199,26 +201,6 @@ export async function generarXlsx(d: DatosExportacion): Promise<Buffer> {
 }
 
 // ----------------------------- PDF -----------------------------
-
-/** Signos de WinAnsi fuera de Latin-1: guion corto y largo, comillas, viñeta, puntos suspensivos, euro y ™. */
-const EXTRA_WINANSI = new Set([0x2013, 0x2014, 0x2018, 0x2019, 0x201c, 0x201d, 0x2022, 0x2026, 0x20ac, 0x2122]);
-
-/**
- * jsPDF con la fuente estándar solo escribe bien WinAnsi (Latin-1 + algunos signos): una letra fuera de
- * ese juego (emoji, flechas…) desordena TODO el texto de la celda. Se quita lo que no cabe y se colapsan
- * los espacios; los saltos de línea se conservan.
- */
-export function textoPdf(s: string | null | undefined): string {
-  const cabe = (c: string): boolean => {
-    const cp = c.codePointAt(0) ?? 0;
-    return cp === 0x0a || (cp >= 0x20 && cp <= 0x7e) || (cp >= 0xa0 && cp <= 0xff) || EXTRA_WINANSI.has(cp);
-  };
-  return Array.from((s ?? '').normalize('NFC'))
-    .filter(cabe)
-    .join('')
-    .replace(/[ \t]+/g, ' ')
-    .trim();
-}
 
 const COLUMNAS_PDF = [
   { titulo: 'Fecha del traspaso', ancho: 52 },

@@ -3113,6 +3113,7 @@ export type Database = {
           autorizo: string | null
           concepto: string | null
           fc: string
+          fecApartado: string | null
           fecAutorizacion: string | null
           fecCFDI: string | null
           fecInicio: string
@@ -3137,6 +3138,7 @@ export type Database = {
           autorizo?: string | null
           concepto?: string | null
           fc?: string
+          fecApartado?: string | null
           fecAutorizacion?: string | null
           fecCFDI?: string | null
           fecInicio: string
@@ -3161,6 +3163,7 @@ export type Database = {
           autorizo?: string | null
           concepto?: string | null
           fc?: string
+          fecApartado?: string | null
           fecAutorizacion?: string | null
           fecCFDI?: string | null
           fecInicio?: string
@@ -5219,9 +5222,11 @@ export type Database = {
           dotacionBt: number
           /** KVA de MEDIA que le tocan por disposición del parque. */
           dotacionMt: number
+          escriturada: boolean
           esTicket: boolean
           fc: string | null
           fecEntrega: string | null
+          fechaEscrituracion: string | null
           fum: string | null
           fumUser: string | null
           idNave: string
@@ -5241,9 +5246,11 @@ export type Database = {
           construccion?: number
           dotacionBt?: number
           dotacionMt?: number
+          escriturada?: boolean
           esTicket?: boolean
           fc?: string | null
           fecEntrega?: string | null
+          fechaEscrituracion?: string | null
           fum?: string | null
           fumUser?: string | null
           idNave: string
@@ -5263,9 +5270,11 @@ export type Database = {
           construccion?: number
           dotacionBt?: number
           dotacionMt?: number
+          escriturada?: boolean
           esTicket?: boolean
           fc?: string | null
           fecEntrega?: string | null
+          fechaEscrituracion?: string | null
           fum?: string | null
           fumUser?: string | null
           idNave?: string

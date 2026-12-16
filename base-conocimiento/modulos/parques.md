@@ -1,13 +1,13 @@
 ---
 modulo: Parques
 estado: desarrollado          # desarrollado | parcial | stub (pendiente)
-version_doc: 1.3
-ultima_actualizacion: 2026-09-24
+version_doc: 1.4
+ultima_actualizacion: 2026-12-16
 submodulos: [Parques, Disponibilidad, Historial de la nave]
 rutas: [/parques, /parques/disponibilidad]
 claves_permiso: [700, 701, 702, 710, 720]
 tablas: [parques, naves, v_naves, v_disponibilidad, propiedades, arrenPropiedades, arrePdp, pdp, raPdp, rgPdp, auditoria, catUsers, inversionista, kvasAsignados]
-palabras_clave: [parque, parque industrial, nave, bodega, local, lote, manzana, mza, KVA, kva, energia, disponibilidad, terreno, construccion, GYM, coworking, cafeteria, inquilino, arrendatario, dueño, inversionista, historial de la nave, trazabilidad de la nave, "línea de tiempo de la nave", "quién desvinculó la nave", "por qué se desvinculó", "motivo de la baja", "vida de la nave", "por dónde ha pasado la nave", "no veo el botón para crear un parque", "no me deja poner la nave como vendida", "el arrendatario aparece vacío", "la cantidad de naves no coincide", "la nave aparece duplicada", "aparece un arrendatario que ya se fue", "arrendatario fantasma", "sale dos veces la misma nave", "aparece un dueño que ya no es", "propietario fantasma", "metraje", "no me deja guardar la nave", "no me deja editar el terreno", "no me deja cambiar la construccion", "nave vendida no guarda"]
+palabras_clave: [parque, parque industrial, nave, bodega, local, lote, manzana, mza, KVA, kva, energia, disponibilidad, terreno, construccion, GYM, coworking, cafeteria, inquilino, arrendatario, dueño, inversionista, historial de la nave, trazabilidad de la nave, "línea de tiempo de la nave", "quién desvinculó la nave", "por qué se desvinculó", "motivo de la baja", "vida de la nave", "por dónde ha pasado la nave", "no veo el botón para crear un parque", "no me deja poner la nave como vendida", "el arrendatario aparece vacío", "la cantidad de naves no coincide", "la nave aparece duplicada", "aparece un arrendatario que ya se fue", "arrendatario fantasma", "sale dos veces la misma nave", "aparece un dueño que ya no es", "propietario fantasma", "metraje", "no me deja guardar la nave", "no me deja editar el terreno", "no me deja cambiar la construccion", "nave vendida no guarda", "bitácora de la nave", "quién cambió la escrituración de la nave", "evento Escrituración"]
 relacionado_con: [kvas, propietarios, arrendatarios, fideicomiso, auditoria-y-ver-como, configuraciones]
 ---
 
@@ -123,7 +123,7 @@ dimensiones de la nave (venta y renta).
 ### Qué eventos muestra
 | Dimensión | Eventos |
 |---|---|
-| **Venta** | Vinculada a venta (con inversionista) · Desvinculada de venta (+ motivo) · Plan de pagos creado · Renta Administrada/Garantizada creada |
+| **Venta** | Vinculada a venta (con inversionista) · Desvinculada de venta (+ motivo) · Plan de pagos creado · Renta Administrada/Garantizada creada · **Escrituración** (v2.88.0: cambio de estatus Escriturada/Pendiente y/o de la fecha de escrituración, «Pendiente → Escriturada · Fecha de escrituración: — → 07/03/2026»; vive en `naves.escriturada`/`fechaEscrituracion`, se captura en Ventas ▸ Escrituras; los cambios anteriores al 16/12/2026 salen igual, venían de la auditoría de `pdp`) |
 | **Renta** | Vinculada a renta (con arrendatario) · Liberada de renta (+ motivo) · Plan de renta creado / renovado / cancelado (+ motivo) / finalizado |
 | **Nave** | Nave creada · Cambio de situación · Datos de la nave actualizados (terreno, construcción, precio, manzana, lote, etiqueta, fecha de entrega — detalle campo por campo, antes → después) |
 

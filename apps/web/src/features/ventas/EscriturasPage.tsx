@@ -2,35 +2,35 @@ import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ventasApi, type EscrituraRow } from './ventas.api';
 import { ApiRequestError } from '@/lib/api';
-import { useSort } from '@/components/tabla/useSort';
+import { useSort, type Accessors } from '@/components/tabla/useSort';
 import { SortableTh, THEAD_STICKY, THEAD_TR } from '@/components/tabla/SortableTh';
 import { FiltroColumnaOpciones } from '@/components/tabla/FiltroColumnaOpciones';
 import { InputFecha } from '@/components/InputFecha';
-import { configuracionApi } from '@/features/configuraciones/configuracion.api';
+import { useAuth } from '@/features/auth/useAuth';
+import { descargar } from '@/features/arrendatarios/csv-export';
+import {
+  ACCESORES_ORDEN,
+  estatusLabel,
+  filtrarFilas,
+  filtrosActivos,
+  opcionesDe,
+  porParqueNave,
+  seleccionVacia,
+  totalesDe,
+  type ColumnaEscritura,
+  type Seleccion,
+} from './escrituras-filtros.util';
 
-/** Valores distintos de una columna (sin vacíos), ordenados es-MX. */
-function opcionesCol(
-  filas: EscrituraRow[],
-  sel: (f: EscrituraRow) => string | null | undefined,
-): string[] {
-  return [...new Set(filas.map((f) => sel(f) ?? '').filter(Boolean))].sort((a, b) =>
-    a.localeCompare(b, 'es', { numeric: true }),
-  );
-}
+/** Hoy en México, `aaaa-mm-dd` (nombre del archivo que se descarga; el servidor lo sugiere igual). */
+const hoyMexico = (): string =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' }).format(new Date());
 
-/** Etiqueta del estatus de escrituración de un plan. */
-const estatusLabel = (escriturada: boolean): string => (escriturada ? 'Escriturada' : 'Pendiente');
-
-/** Estatus de una fila: «Sin plan» si la nave todavía no tiene plan de pagos. */
-const estatusFila = (f: EscrituraRow): string =>
-  !f.tienePlan ? 'Sin plan' : estatusLabel(f.escriturada);
-
-/** Etiqueta gris de una nave sin plan de pagos: no hay estatus ni fecha que capturar. */
+/** Etiqueta gris junto a la nave que aún no tiene plan de pagos (informativa: la escrituración se captura igual). */
 function EtiquetaSinPlan() {
   return (
     <span
-      title="Esta nave todavía no tiene plan de pagos: la escrituración se captura cuando se crea uno."
-      className="inline-flex items-center rounded-full border border-gray-200 bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-500"
+      title="Esta nave todavía no tiene plan de pagos."
+      className="ml-2 inline-flex items-center rounded-full border border-gray-200 bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-500"
     >
       Sin plan
     </span>
@@ -99,31 +99,25 @@ function Tarjeta({
   );
 }
 
-/** Orden por defecto y desempate: parque → nave (numérico). */
-const porParqueNave = (a: EscrituraRow, b: EscrituraRow): number =>
-  (a.parque ?? '').localeCompare(b.parque ?? '', 'es') ||
-  (a.numNave ?? '').localeCompare(b.numNave ?? '', 'es', { numeric: true });
-
 const pct = (parte: number, total: number): number =>
   total === 0 ? 0 : Math.round((parte / total) * 100);
 
 /**
  * Ventas → Escrituras (clave 630). Seguimiento de la escrituración por nave: lista
- * **todas las naves** (excepto las del parque de Tickets). Las que tienen plan de pagos
- * permiten ver de un vistazo cuántas faltan por escriturar, marcar el **estatus**
- * (switch Escriturada/Pendiente) y capturar la **fecha de escrituración** (obligatoria
- * para marcar Escriturada). Las que no tienen plan salen con la etiqueta «Sin plan»,
- * sin switch ni fecha, y pasan solas a «Pendiente» cuando se les crea un plan.
+ * **todas las naves** (excepto las del parque de Tickets), tengan o no plan de pagos.
+ * Cada una permite marcar el **estatus** (switch Escriturada/Pendiente) y capturar la
+ * **fecha de escrituración** (obligatoria para marcar Escriturada). Las tarjetas cuentan
+ * todas las naves; las que no tienen plan llevan una etiqueta «Sin plan» informativa.
  */
 export function EscriturasPage() {
   const queryClient = useQueryClient();
+  const { tienePermiso } = useAuth();
+  // Exportar: clave 630 (ver la pantalla) o 631 (exportar); cualquiera basta (soporte ve todo).
+  const puedeExportar = tienePermiso(630) || tienePermiso(631);
   const [busca, setBusca] = useState('');
-  const [parqueSel, setParqueSel] = useState<Set<string>>(new Set());
-  const [naveSel, setNaveSel] = useState<Set<string>>(new Set());
-  const [invSel, setInvSel] = useState<Set<string>>(new Set());
-  const [estatusSel, setEstatusSel] = useState<Set<string>>(new Set());
+  const [sel, setSel] = useState<Seleccion>(seleccionVacia);
   const [error, setError] = useState<string | null>(null);
-  const [exportando, setExportando] = useState(false);
+  const [generando, setGenerando] = useState<'xlsx' | 'pdf' | null>(null);
   // Se incrementa para restablecer los campos de fecha cuando un cambio se rechaza.
   const [reinicio, setReinicio] = useState(0);
 
@@ -132,12 +126,6 @@ export function EscriturasPage() {
     queryFn: () => ventasApi.escrituras(),
   });
   const filas = useMemo(() => data?.filas ?? [], [data]);
-
-  const { data: logos } = useQuery({
-    queryKey: ['logos'],
-    queryFn: () => configuracionApi.getLogos(),
-    staleTime: 30 * 60 * 1000,
-  });
 
   const onErr = (e: unknown) => {
     setError(e instanceof ApiRequestError ? e.message : 'No se pudo guardar el cambio.');
@@ -163,58 +151,27 @@ export function EscriturasPage() {
   const guardando = mFecha.isPending || mEstatus.isPending;
 
   // Opciones distintas para los filtros de columna (multi-selección — regla 7c).
-  const optParque = useMemo(() => opcionesCol(filas, (f) => f.parque), [filas]);
-  const optNave = useMemo(() => opcionesCol(filas, (f) => f.numNave), [filas]);
-  const optInv = useMemo(() => opcionesCol(filas, (f) => f.inversionista), [filas]);
-  const optEstatus = ['Escriturada', 'Pendiente', 'Sin plan'];
+  const opciones = useMemo(() => opcionesDe(filas), [filas]);
+  const cambiarSel = (c: ColumnaEscritura) => (s: Set<string>) => setSel((prev) => ({ ...prev, [c]: s }));
 
-  // Buscador global (parque / nave / inversionista) + filtros de columna.
-  const filtradas = useMemo(() => {
-    const q = busca.trim().toLowerCase();
-    return filas.filter((f) => {
-      if (
-        q &&
-        !(
-          (f.parque ?? '').toLowerCase().includes(q) ||
-          (f.numNave ?? '').toLowerCase().includes(q) ||
-          (f.inversionista ?? '').toLowerCase().includes(q)
-        )
-      )
-        return false;
-      if (parqueSel.size > 0 && !parqueSel.has(f.parque ?? '')) return false;
-      if (naveSel.size > 0 && !naveSel.has(f.numNave ?? '')) return false;
-      if (invSel.size > 0 && !invSel.has(f.inversionista ?? '')) return false;
-      if (estatusSel.size > 0 && !estatusSel.has(estatusFila(f))) return false;
-      return true;
-    });
-  }, [filas, busca, parqueSel, naveSel, invSel, estatusSel]);
+  // Buscador global (parque / nave / inversionista) + filtros de columna: lógica pura compartida con el servidor.
+  const filtradas = useMemo(() => filtrarFilas(filas, sel, busca), [filas, sel, busca]);
 
   const { ordenados, sortKey, dir, toggle } = useSort<EscrituraRow>(
     filtradas,
-    {
-      parque: (f) => f.parque,
-      numNave: (f) => f.numNave,
-      inversionista: (f) => f.inversionista,
-      estatus: (f) => (!f.tienePlan ? 2 : f.escriturada ? 1 : 0),
-      fechaEscrituracion: (f) => f.fechaEscrituracion,
-    },
+    ACCESORES_ORDEN as Accessors<EscrituraRow>,
     { key: 'parque', dir: 'asc' },
     porParqueNave,
   );
 
   // Las tarjetas se adaptan a los filtros: cuentan lo que se ve.
-  // «Escrituradas» y «Faltan» solo cuentan naves con plan: el avance no se diluye con las que aún no lo tienen.
-  const conPlan = useMemo(() => filtradas.filter((f) => f.tienePlan).length, [filtradas]);
-  const sinPlan = filtradas.length - conPlan;
-  const escrituradas = useMemo(
-    () => filtradas.filter((f) => f.tienePlan && f.escriturada).length,
-    [filtradas],
-  );
-  const pendientes = conPlan - escrituradas;
-  const avance = pct(escrituradas, conPlan);
+  // «Escrituradas» y «Faltan» cuentan todas las naves, tengan plan de pagos o no.
+  const { escrituradas, pendientes, sinPlan } = useMemo(() => totalesDe(filtradas), [filtradas]);
+  const conPlan = filtradas.length - sinPlan;
+  const avance = pct(escrituradas, filtradas.length);
 
   function alternarEstatus(f: EscrituraRow) {
-    if (guardando || !f.idPdp) return;
+    if (guardando) return;
     if (!f.escriturada && !f.fechaEscrituracion) {
       setError(
         `Captura primero la fecha de escrituración de la nave ${f.numNave ?? ''} para marcarla como Escriturada.`,
@@ -222,11 +179,11 @@ export function EscriturasPage() {
       return;
     }
     setError(null);
-    mEstatus.mutate({ id: f.idPdp, escriturada: !f.escriturada });
+    mEstatus.mutate({ id: f.idNave, escriturada: !f.escriturada });
   }
 
   function cambiarFecha(f: EscrituraRow, iso: string) {
-    if (guardando || !f.idPdp) return;
+    if (guardando) return;
     const nueva = iso || null;
     if (nueva === (f.fechaEscrituracion ?? null)) return;
     if (!nueva && f.escriturada) {
@@ -235,25 +192,30 @@ export function EscriturasPage() {
       return;
     }
     setError(null);
-    mFecha.mutate({ id: f.idPdp, fecha: nueva });
+    mFecha.mutate({ id: f.idNave, fecha: nueva });
   }
 
-  // Exporta a Excel lo que se ve (respeta búsqueda, filtros de columna y orden).
-  async function exportar() {
-    setExportando(true);
+  // Exporta lo que se ve. ⛔ El archivo lo arma el SERVIDOR: aquí solo se manda el ESTADO de filtros
+  // (columnas con selección parcial, búsqueda y orden); el servidor vuelve a consultar y filtrar.
+  async function exportar(formato: 'xlsx' | 'pdf') {
+    setGenerando(formato);
+    setError(null);
     try {
-      const mod = await import('./escrituras-export');
-      await mod.exportarEscriturasExcel({
-        archivo: 'Escrituras',
-        titulo: 'Escrituras — Fechas de escrituración',
-        generado: new Date().toLocaleString('es-MX'),
-        logoUrl: logos?.claro?.url ?? null,
-        filas: ordenados,
+      const blob = await ventasApi.exportarEscrituras({
+        formato,
+        filtros: filtrosActivos(sel, opciones),
+        q: busca,
+        ...(sortKey ? { orden: { col: sortKey as ColumnaEscritura, dir } } : {}),
       });
+      descargar(`escrituras_${hoyMexico()}.${formato}`, blob);
     } catch (e) {
-      setError(e instanceof ApiRequestError ? e.message : 'No se pudo exportar.');
+      setError(
+        e instanceof ApiRequestError && e.message
+          ? e.message
+          : 'No se pudo generar el archivo. Inténtalo de nuevo.',
+      );
     } finally {
-      setExportando(false);
+      setGenerando(null);
     }
   }
 
@@ -266,15 +228,28 @@ export function EscriturasPage() {
             Todas las naves · seguimiento de escrituración
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => { void exportar(); }}
-          disabled={exportando || ordenados.length === 0}
-          title="Exportar lo que se ve a Excel"
-          className="rounded-lg bg-[#1a7f4b] px-3 py-1.5 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
-        >
-          {exportando ? 'Generando…' : 'Exportar Excel'}
-        </button>
+        {puedeExportar && (
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => { void exportar('xlsx'); }}
+              disabled={generando !== null || ordenados.length === 0}
+              title="Exportar lo que se ve a Excel"
+              className="rounded-lg bg-[#1a7f4b] px-3 py-1.5 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
+            >
+              {generando === 'xlsx' ? 'Generando…' : 'Exportar Excel'}
+            </button>
+            <button
+              type="button"
+              onClick={() => { void exportar('pdf'); }}
+              disabled={generando !== null || ordenados.length === 0}
+              title="Exportar lo que se ve a PDF"
+              className="rounded-lg bg-[#1a7f4b] px-3 py-1.5 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
+            >
+              {generando === 'pdf' ? 'Generando…' : 'Exportar PDF'}
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Resumen por estatus, adaptado a los filtros. */}
@@ -296,14 +271,14 @@ export function EscriturasPage() {
           valor={escrituradas}
           color="text-[#1a7f4b]"
           detalle={
-            conPlan === 0 ? 'Sin naves con plan' : `${avance} % de avance (de las ${conPlan} con plan)`
+            filtradas.length === 0 ? 'Sin naves' : `${avance} % de avance (de ${filtradas.length} naves)`
           }
         />
         <Tarjeta
           titulo="Faltan por escriturar"
           valor={pendientes}
           color="text-amber-600"
-          detalle={`${conPlan === 0 ? 0 : 100 - avance} % pendiente`}
+          detalle={`${filtradas.length === 0 ? 0 : 100 - avance} % pendiente`}
         >
           <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-gray-200">
             <div className="h-full rounded-full bg-[#1a7f4b]" style={{ width: `${avance}%` }} />
@@ -333,29 +308,32 @@ export function EscriturasPage() {
             <tr className={THEAD_TR}>
               <SortableTh
                 campo="parque" sortKey={sortKey} dir={dir} onSort={toggle}
-                filtro={<FiltroColumnaOpciones etiqueta="Parque" opciones={optParque} seleccion={parqueSel} onChange={setParqueSel} />}
+                filtro={<FiltroColumnaOpciones etiqueta="Parque" opciones={opciones.parque} seleccion={sel.parque} onChange={cambiarSel('parque')} />}
               >
                 Parque
               </SortableTh>
               <SortableTh
-                campo="numNave" sortKey={sortKey} dir={dir} onSort={toggle}
-                filtro={<FiltroColumnaOpciones etiqueta="Nave" opciones={optNave} seleccion={naveSel} onChange={setNaveSel} />}
+                campo="nave" sortKey={sortKey} dir={dir} onSort={toggle}
+                filtro={<FiltroColumnaOpciones etiqueta="Nave" opciones={opciones.nave} seleccion={sel.nave} onChange={cambiarSel('nave')} />}
               >
                 Nave
               </SortableTh>
               <SortableTh
                 campo="inversionista" sortKey={sortKey} dir={dir} onSort={toggle}
-                filtro={<FiltroColumnaOpciones etiqueta="Inversionista" opciones={optInv} seleccion={invSel} onChange={setInvSel} />}
+                filtro={<FiltroColumnaOpciones etiqueta="Inversionista" opciones={opciones.inversionista} seleccion={sel.inversionista} onChange={cambiarSel('inversionista')} />}
               >
                 Inversionista
               </SortableTh>
               <SortableTh
                 campo="estatus" sortKey={sortKey} dir={dir} onSort={toggle}
-                filtro={<FiltroColumnaOpciones etiqueta="Estatus" opciones={optEstatus} seleccion={estatusSel} onChange={setEstatusSel} />}
+                filtro={<FiltroColumnaOpciones etiqueta="Estatus" opciones={opciones.estatus} seleccion={sel.estatus} onChange={cambiarSel('estatus')} />}
               >
                 Estatus
               </SortableTh>
-              <SortableTh campo="fechaEscrituracion" sortKey={sortKey} dir={dir} onSort={toggle}>
+              <SortableTh
+                campo="fechaEscrituracion" sortKey={sortKey} dir={dir} onSort={toggle}
+                filtro={<FiltroColumnaOpciones etiqueta="Fecha de escrituración" opciones={opciones.fechaEscrituracion} seleccion={sel.fechaEscrituracion} onChange={cambiarSel('fechaEscrituracion')} />}
+              >
                 Fecha de escrituración
               </SortableTh>
             </tr>
@@ -374,37 +352,32 @@ export function EscriturasPage() {
               </tr>
             )}
             {ordenados.map((f) => (
-              <tr key={f.idPdp ?? `nave-${f.idNave}`} className="hover:bg-gray-50">
+              <tr key={f.idNave} className="hover:bg-gray-50">
                 <td className="px-4 py-2 text-gray-700">{f.parque ?? '—'}</td>
-                <td className="px-4 py-2 font-semibold text-gray-700">{f.numNave ?? '—'}</td>
+                <td className="px-4 py-2 font-semibold text-gray-700">
+                  {f.numNave ?? '—'}
+                  {!f.tienePlan && <EtiquetaSinPlan />}
+                </td>
                 <td className="px-4 py-2 text-gray-700">{f.inversionista ?? '—'}</td>
                 <td className="px-4 py-2">
-                  {f.tienePlan ? (
-                    <SwitchEstatus
-                      escriturada={f.escriturada}
-                      onToggle={() => alternarEstatus(f)}
-                      disabled={guardando}
-                    />
-                  ) : (
-                    <EtiquetaSinPlan />
-                  )}
+                  <SwitchEstatus
+                    escriturada={f.escriturada}
+                    onToggle={() => alternarEstatus(f)}
+                    disabled={guardando}
+                  />
                 </td>
                 <td className="px-4 py-2">
-                  {f.tienePlan ? (
-                    <div className="w-40">
-                      <InputFecha
-                        key={`${f.idPdp}-${reinicio}`}
-                        value={f.fechaEscrituracion ?? ''}
-                        onChange={(iso) => cambiarFecha(f, iso)}
-                        disabled={guardando}
-                        className={`w-full rounded-md border px-2.5 py-1.5 text-sm tabular-nums outline-none focus:ring-2 focus:ring-[#3f5b87]/30 ${
-                          f.fechaEscrituracion ? 'border-gray-200' : 'border-[#3f5b87]'
-                        }`}
-                      />
-                    </div>
-                  ) : (
-                    <span className="text-gray-400">—</span>
-                  )}
+                  <div className="w-40">
+                    <InputFecha
+                      key={`${f.idNave}-${reinicio}`}
+                      value={f.fechaEscrituracion ?? ''}
+                      onChange={(iso) => cambiarFecha(f, iso)}
+                      disabled={guardando}
+                      className={`w-full rounded-md border px-2.5 py-1.5 text-sm tabular-nums outline-none focus:ring-2 focus:ring-[#3f5b87]/30 ${
+                        f.fechaEscrituracion ? 'border-gray-200' : 'border-[#3f5b87]'
+                      }`}
+                    />
+                  </div>
                 </td>
               </tr>
             ))}
@@ -413,9 +386,8 @@ export function EscriturasPage() {
       </div>
 
       <p className="text-xs text-gray-400">
-        El estatus y la fecha se guardan al instante. Para marcar una nave como Escriturada, captura
-        primero su fecha. Las naves «Sin plan» pasan solas a Pendiente cuando se les crea un plan de
-        pagos.
+        El estatus y la fecha se guardan al instante en la nave, y cada cambio queda en su bitácora.
+        Para marcar una nave como Escriturada, captura primero su fecha.
       </p>
     </div>
   );

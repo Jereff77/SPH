@@ -3,13 +3,18 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { fallaBd } from '../../common/utils/db-error.js';
 import { SupabaseService } from '../../common/supabase/supabase.service.js';
 import { ConfiguracionService } from '../configuracion/configuracion.service.js';
+import {
+  descargarLogoPdf,
+  hoyMexico,
+  type ArchivoExportado,
+  type LogoPdf,
+} from '../../common/utils/exportacion.js';
 import { fmtFechaCorta, num } from './deposito.util.js';
 import {
   CONTENT_TYPE_PDF,
   CONTENT_TYPE_XLSX,
   generarPdf,
   generarXlsx,
-  type LogoPdf,
 } from './reporte-traspasos.export.js';
 import {
   aFechaHoraMexico,
@@ -32,12 +37,7 @@ export interface ReporteTraspasos {
   totales: TotalesTraspasos;
 }
 
-export interface ArchivoExportado {
-  buffer: Buffer;
-  /** `traspasos-deposito_AAAA-MM-DD.xlsx|pdf` (fecha de hoy en México). */
-  nombre: string;
-  contentType: string;
-}
+export type { ArchivoExportado };
 
 /** Máximo de traspasos que entran en un archivo; más que eso → 400 con instrucción de acotar con filtros. */
 export const MAX_FILAS_EXPORTACION = 5000;
@@ -52,9 +52,6 @@ const TAM_PAGINA = 1000;
 /** Ids por consulta `in(...)`: acota el largo de la URL de PostgREST. */
 const TAM_LOTE_IN = 150;
 const MSG_GENERICO = 'No se pudo completar la operación. Inténtalo de nuevo.';
-/** Logo del PDF: se descarta si tarda o pesa de más (el PDF sale igual, sin logo). */
-const LOGO_TIMEOUT_MS = 5000;
-const LOGO_MAX_BYTES = 2 * 1024 * 1024;
 const MAX_COMENTARIO_ACTIVIDAD = 900;
 
 const COLS_TRASPASO =
@@ -108,10 +105,6 @@ const textoContrato = (e: PlanEtiqueta | undefined): string => {
 /** «01/12/2023 – 30/11/2026» (vacío si el contrato no tiene fechas). */
 const textoVigencia = (e: PlanEtiqueta | undefined): string =>
   e && (e.fecInicio || e.fecFin) ? `${fmtFechaCorta(e.fecInicio)} – ${fmtFechaCorta(e.fecFin)}` : '';
-
-/** Hoy en México, `aaaa-mm-dd`. */
-const hoyMexico = (): string =>
-  new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' }).format(new Date());
 
 /**
  * Arrendatarios › Reportes › «Traspasos de depósito» (SOLO LECTURA). Una fila por traspaso de
@@ -306,20 +299,7 @@ export class ReporteTraspasosService {
   }
 
   /** Logo claro de la plataforma para el PDF (solo PNG/JPEG); cualquier falla → sin logo. */
-  private async logoPdf(): Promise<LogoPdf | null> {
-    try {
-      const { claro } = await this.configuracion.obtenerLogos();
-      if (!claro.url || !/^https:\/\//i.test(claro.url)) return null;
-      const res = await fetch(claro.url, { signal: AbortSignal.timeout(LOGO_TIMEOUT_MS) });
-      if (!res.ok) return null;
-      const tipo = res.headers.get('content-type') ?? '';
-      const formato = /png/i.test(tipo) ? 'PNG' : /jpe?g/i.test(tipo) ? 'JPEG' : null;
-      if (!formato) return null;
-      const datos = new Uint8Array(await res.arrayBuffer());
-      if (datos.byteLength === 0 || datos.byteLength > LOGO_MAX_BYTES) return null;
-      return { datos, formato };
-    } catch {
-      return null;
-    }
+  private logoPdf(): Promise<LogoPdf | null> {
+    return descargarLogoPdf(this.configuracion);
   }
 }

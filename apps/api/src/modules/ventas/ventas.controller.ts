@@ -8,15 +8,20 @@ import {
   Patch,
   Post,
   Query,
+  Res,
+  StreamableFile,
   UploadedFile,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import type { Response } from 'express';
+import type { ZodSchema } from 'zod';
 import { DashboardService } from './dashboard.service.js';
 import { PagosVentaService } from './pagos-venta.service.js';
 import { PlanesService } from './planes.service.js';
 import { EscriturasService } from './escrituras.service.js';
+import { exportarEscriturasQuerySchema, type ExportarEscriturasQuery } from './escrituras.filtros.js';
 import { ReportesService } from './reportes.service.js';
 import {
   activoPlanSchema,
@@ -579,25 +584,54 @@ export class VentasController {
     return this.escrituras.listar();
   }
 
-  /** Estatus manual de escrituración (Escriturada / Pendiente). */
-  @Patch('escrituras/:idPdp/estatus')
+  /**
+   * Exporta Escrituras a Excel/PDF. ⛔ La arma el servidor: el cliente solo manda `formato` y el ESTADO de
+   * filtros (`filtros` = JSON `{columna: [valores]}`, `q` = búsqueda, `orden` = `columna:asc|desc`), validado
+   * con Zod; el servidor vuelve a consultar y filtrar. Clave 630 (ver) o 631 (exportar): cualquiera basta.
+   * Va ANTES de las rutas con parámetro (`escrituras/:idNave/...`) para que nada la capture.
+   */
+  @Get('escrituras/exportar')
+  @RequierePermiso(630, 631)
+  async exportarEscrituras(
+    @CurrentUser() actor: AuthUser,
+    // El esquema transforma la entrada (JSON de filtros → objeto): el pipe pide entrada = salida, de ahí el tipado por su salida.
+    @Query(
+      new ZodValidationPipe(
+        exportarEscriturasQuerySchema as unknown as ZodSchema<ExportarEscriturasQuery>,
+        'DATOS_INVALIDOS',
+      ),
+    )
+    q: ExportarEscriturasQuery,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StreamableFile> {
+    const a = await this.escrituras.exportar(q, actor.uid);
+    res.set({
+      'Content-Type': a.contentType,
+      'Content-Disposition': `attachment; filename="${a.nombre}"`,
+      'Cache-Control': 'no-store',
+    });
+    return new StreamableFile(a.buffer);
+  }
+
+  /** Estatus manual de escrituración de una nave (Escriturada / Pendiente). */
+  @Patch('escrituras/:idNave/estatus')
   @RequierePermiso(630)
   async actualizarEstatusEscritura(
     @CurrentUser() actor: AuthUser,
-    @Param('idPdp') idPdp: string,
+    @Param('idNave') idNave: string,
     @Body(new ZodValidationPipe(escrituraEstatusSchema)) dto: EscrituraEstatusDto,
   ) {
-    return this.escrituras.actualizarEstatus(idPdp, dto.escriturada, dto.fecha, actor.uid);
+    return this.escrituras.actualizarEstatus(idNave, dto.escriturada, dto.fecha, actor.uid);
   }
 
-  /** Fecha real de escrituración (`null` la limpia). */
-  @Patch('escrituras/:idPdp/fecha-escrituracion')
+  /** Fecha real de escrituración de una nave (`null` la limpia). */
+  @Patch('escrituras/:idNave/fecha-escrituracion')
   @RequierePermiso(630)
   async actualizarFechaEscrituracion(
     @CurrentUser() actor: AuthUser,
-    @Param('idPdp') idPdp: string,
+    @Param('idNave') idNave: string,
     @Body(new ZodValidationPipe(escrituraFechaRealSchema)) dto: EscrituraFechaRealDto,
   ) {
-    return this.escrituras.actualizarFechaEscrituracion(idPdp, dto.fecha, actor.uid);
+    return this.escrituras.actualizarFechaEscrituracion(idNave, dto.fecha, actor.uid);
   }
 }

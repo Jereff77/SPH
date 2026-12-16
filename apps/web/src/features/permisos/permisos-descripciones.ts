@@ -103,6 +103,7 @@ export const DESCRIPCION_PERMISO: Record<number, string> = {
   611: 'Trasladar el saldo de un plan de pagos a otro.',
   620: 'Consultar el dashboard gráfico y los reportes de Ventas (cobranza y saldos vencidos).',
   630: 'Dar seguimiento a las escrituras: estatus y fecha de escrituración por nave.',
+  631: 'Exportar a Excel y PDF el seguimiento de escrituras (con los filtros que se ven en pantalla).',
 
   /* ── Parques ── */
   700: 'Consultar los parques industriales, sus naves y el historial de cada nave.',

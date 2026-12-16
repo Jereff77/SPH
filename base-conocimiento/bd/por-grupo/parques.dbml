@@ -23,6 +23,8 @@ Table "naves" [note: 'RLS: habilitado.'] {
   "esTicket" boolean [not null, default: false]
   "dotacionMt" numeric(12,2) [not null, default: 0, note: 'KVA de MEDIA que le corresponden a la nave por disposicion del parque.']
   "dotacionBt" numeric(12,2) [not null, default: 0, note: 'KVA de BAJA que le corresponden a la nave por disposicion del parque, tenga o no cliente. Es capacidad reservada por diseno, NO entregada: lo entregado vive en kvasAsignados.']
+  "escriturada" boolean [not null, default: false, note: 'Estatus de escrituración de la nave: true = Escriturada, false = Pendiente (capturado en Ventas > Escrituras).']
+  "fechaEscrituracion" date [note: 'Fecha de escrituración de la nave (obligatoria si escriturada = true).']
 
   indexes {
     "idParque" [name: '"naves_idParque_idx"']

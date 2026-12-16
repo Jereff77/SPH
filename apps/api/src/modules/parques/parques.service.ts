@@ -424,9 +424,39 @@ export class ParquesService {
       motivo: string | null = null,
     ): EventoHistorialNave => ({ fecha: r.fc, dimension, actor, evento, detalle, motivo });
 
+    // Escrituración: hoy vive en la nave; antes de 2026-12-16 vivía en el plan (`pdp`), cuyo
+    // historial se conserva en la misma línea de tiempo. Estatus y fecha, juntos o por separado.
+    const eventoEscrituracion = (): EventoHistorialNave | null => {
+      const fechaCorta = (v: unknown): string => {
+        const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v ?? ''));
+        return m ? `${m[3]}/${m[2]}/${m[1]}` : '—';
+      };
+      const partes: string[] = [];
+      if (cambios.escriturada)
+        partes.push(
+          `${cambios.escriturada.antes ? 'Escriturada' : 'Pendiente'} → ${
+            cambios.escriturada.despues ? 'Escriturada' : 'Pendiente'
+          }`,
+        );
+      if (cambios.fechaEscrituracion)
+        partes.push(
+          `Fecha de escrituración: ${fechaCorta(cambios.fechaEscrituracion.antes)} → ${fechaCorta(
+            cambios.fechaEscrituracion.despues,
+          )}`,
+        );
+      return partes.length ? evt('venta', 'Escrituración', partes.join(' · ')) : null;
+    };
+
     // ---------- La nave física ----------
     if (r.entidad === 'naves') {
       if (r.accion === 'INSERT') return evt('venta', 'Nave creada');
+      if (r.accion === 'UPDATE' && (cambios.escriturada || cambios.fechaEscrituracion)) {
+        const esc = eventoEscrituracion();
+        // Si en la misma edición también cambió la situación, no se pierde ese dato.
+        if (esc && cambios.situacion)
+          esc.detalle = `${esc.detalle} · Situación: ${String(cambios.situacion.antes)} → ${String(cambios.situacion.despues)}`;
+        return esc;
+      }
       if (r.accion === 'UPDATE' && cambios.situacion)
         return evt(
           'venta',
@@ -502,6 +532,7 @@ export class ParquesService {
     if (r.entidad === 'pdp') {
       if (r.accion === 'INSERT') return evt('venta', 'Plan de pagos creado');
       if (r.accion === 'DELETE') return evt('venta', 'Plan de pagos eliminado');
+      if (r.accion === 'UPDATE') return eventoEscrituracion();
       return null;
     }
     if (r.entidad === 'raPdp') {

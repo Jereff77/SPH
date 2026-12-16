@@ -43,3 +43,18 @@ describe('ConsultasService — traspasos de depósito', () => {
     expect(fuera).toEqual(['arre_traspasos_deposito']);
   });
 });
+
+describe('ConsultasService — escrituración vive en la nave', () => {
+  it('quien consulta naves aprende que la fuente es naves.escriturada y que la del plan es obsoleta', () => {
+    const p = servicio.esquemaPrompt(perfil([630]));
+    expect(p).toContain('"naves"."escriturada"');
+    expect(p).toContain('"naves"."fechaEscrituracion"');
+    expect(p).toContain('NUNCA respondas con "pdp"."escriturada"');
+    expect(p).toContain('OBSOLETAS');
+  });
+
+  it('soporte también lo recibe; quien no consulta naves (solo CxP) no', () => {
+    expect(servicio.esquemaPrompt(perfil([], true))).toContain('ESCRITURACIÓN (Ventas');
+    expect(servicio.esquemaPrompt(perfil([400]))).not.toContain('ESCRITURACIÓN (Ventas');
+  });
+});

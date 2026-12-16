@@ -192,6 +192,12 @@ export class ConsultasService {
       '- ARRENDAMIENTO de una nave: "arrenPropiedades"("idNave","idArrendador",status) — el arrendatario es "inversionista" con "idInversionista" = "idArrendador"; status=true = vínculo vigente. (Vista equivalente: "v_arrendadasNaves" con "idNave","idArrendatario","numNave","nomParque".)',
       '- Plan de pagos (ventas): "pdp" ← "pdpDetalle"("idPdpDet","idPdp","idInversionista","idPropiedad","idNave") ← "pagos"("idPdpDet") [pagos reales].',
       '- Plan de renta (arrendatarios): "arrePdp"("idArrendador") ← "arrePdpDetalle".',
+      // Solo para quien puede consultar "naves": al resto no se le enseña.
+      ...(this.universo(perfil).has('naves')
+        ? [
+      '- ⚠️ ESCRITURACIÓN (Ventas ▸ Escrituras): vive en la NAVE — "naves"."escriturada" (true = Escriturada, false = Pendiente) y "naves"."fechaEscrituracion" (date). Es la ÚNICA fuente vigente, exista o no plan de pagos. NUNCA respondas con "pdp"."escriturada", "pdp"."fechaEscrituracion" ni con las de "pdpDetalle": están OBSOLETAS (congeladas desde 2026-12-16) y dan un dato viejo. Para «¿qué naves faltan por escriturar?» cuenta "naves" activas ("status" = true y "esTicket" = false) con "escriturada" = false; el plan de pagos NO es requisito.',
+          ]
+        : []),
       // Solo para quien puede consultar la tabla (Arrendatarios o soporte): al resto no se le enseña ni su nombre.
       ...(this.universo(perfil).has('arre_traspasos_deposito')
         ? [

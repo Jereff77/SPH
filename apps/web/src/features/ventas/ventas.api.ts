@@ -1,4 +1,5 @@
 import { api } from '@/lib/api';
+import type { ExportarEscriturasParams } from './escrituras-filtros.util';
 
 // ============================ Dashboard ============================
 
@@ -274,29 +275,29 @@ export interface ReporteGrafico {
 }
 
 /**
- * Fila de la pantalla Escrituras: una por plan de pagos activo y una por cada nave que
- * todavía no tiene plan (`tienePlan = false`: sin estatus ni fecha que capturar).
+ * Fila de la pantalla Escrituras: una por nave (con o sin plan de pagos). El estatus y la
+ * fecha de escrituración se capturan en la nave.
  */
 export interface EscrituraRow {
-  /** Plan de pagos; `null` mientras la nave no tenga un plan activo. */
+  /** Plan de pagos activo de la nave (solo informativo); `null` si no tiene. */
   idPdp: string | null;
   idPropiedad: string | null;
-  idNave: string | null;
+  idNave: string;
   idInversionista: string | null;
   /** Parque (nomParque) — filtro independiente. */
   parque: string | null;
   /** Número de nave (numNaveNAME) — filtro independiente. */
   numNave: string | null;
   inversionista: string | null;
-  /** `false` = la nave no tiene plan de pagos (se muestra «Sin plan»). */
+  /** `false` = la nave no tiene plan de pagos (informativo: no limita la captura). */
   tienePlan: boolean;
-  /** Estatus manual: `true` = Escriturada, `false` = Pendiente (siempre `false` sin plan). */
+  /** Estatus manual: `true` = Escriturada, `false` = Pendiente. */
   escriturada: boolean;
-  /** Fecha de escrituración (obligatoria si está Escriturada; `null` sin plan). */
+  /** Fecha de escrituración (obligatoria si está Escriturada). */
   fechaEscrituracion: string | null;
 }
 
-/** Respuesta del listado de Escrituras (todas las filas + conteos; escrituradas/pendientes solo cuentan naves con plan). */
+/** Respuesta del listado de Escrituras (todas las filas + conteos; escrituradas/pendientes cuentan todas las naves). */
 export interface EscriturasResp {
   filas: EscrituraRow[];
   /** Todas las naves mostradas (con plan + sin plan). */
@@ -452,12 +453,23 @@ export const ventasApi = {
 
   // Escrituras (630)
   escrituras: () => api.get<EscriturasResp>('/ventas/escrituras'),
-  /** Estatus de escrituración (Escriturada / Pendiente); `fecha` es obligatoria al marcar Escriturada si el plan aún no la tiene. */
-  actualizarEstatusEscritura: (idPdp: string, escriturada: boolean, fecha?: string) =>
-    api.patch<{ ok: true }>(`/ventas/escrituras/${idPdp}/estatus`, { escriturada, fecha }),
-  /** Fecha de escrituración (`null` la limpia; no aplica si está Escriturada). */
-  actualizarFechaEscrituracion: (idPdp: string, fecha: string | null) =>
-    api.patch<{ ok: true }>(`/ventas/escrituras/${idPdp}/fecha-escrituracion`, { fecha }),
+  /**
+   * Excel/PDF de Escrituras. ⛔ Lo arma el SERVIDOR: aquí solo viaja el ESTADO de filtros (columnas con
+   * selección parcial, búsqueda y orden), nunca filas. Clave 630 o 631. Devuelve el archivo.
+   */
+  exportarEscrituras: (p: ExportarEscriturasParams) => {
+    const qs = new URLSearchParams({ formato: p.formato });
+    if (Object.keys(p.filtros).length > 0) qs.set('filtros', JSON.stringify(p.filtros));
+    if (p.q.trim()) qs.set('q', p.q.trim());
+    if (p.orden) qs.set('orden', `${p.orden.col}:${p.orden.dir}`);
+    return api.getBlob(`/ventas/escrituras/exportar?${qs.toString()}`);
+  },
+  /** Estatus de escrituración de una nave (Escriturada / Pendiente); `fecha` es obligatoria al marcar Escriturada si la nave aún no la tiene. */
+  actualizarEstatusEscritura: (idNave: string, escriturada: boolean, fecha?: string) =>
+    api.patch<{ ok: true }>(`/ventas/escrituras/${idNave}/estatus`, { escriturada, fecha }),
+  /** Fecha de escrituración de una nave (`null` la limpia; no aplica si está Escriturada). */
+  actualizarFechaEscrituracion: (idNave: string, fecha: string | null) =>
+    api.patch<{ ok: true }>(`/ventas/escrituras/${idNave}/fecha-escrituracion`, { fecha }),
 };
 
 export const MESES = [

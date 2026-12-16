@@ -34,7 +34,7 @@ export function sanearTexto(s: string): string {
     .normalize('NFC')
     .replace(/[\t\r\n]+/g, ' ')
     .replace(
-      // eslint-disable-next-line no-control-regex
+      // eslint-disable-next-line no-control-regex, no-irregular-whitespace
       /[\u0000-\u001F\u007F-\u009F​-‏‪-‮⁠-⁤⁦-⁩﻿]/g,
       '',
     );

@@ -2,7 +2,12 @@ import { z } from 'zod';
 
 const FECHA = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha inválida (yyyy-MM-dd).');
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha inválida (yyyy-MM-dd).')
+  // Rechaza fechas que existen solo en el formato (2026-02-30): Postgres las rechazaría con un 500.
+  .refine((s) => {
+    const d = new Date(`${s}T00:00:00Z`);
+    return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
+  }, 'Fecha inválida (yyyy-MM-dd).');
 
 /**
  * Registrar un pago contra una parcialidad (`pdpDetalle`). Replica
@@ -137,9 +142,9 @@ export const escrituraFechaSchema = z.object({ fecha: FECHA });
 export type EscrituraFechaDto = z.infer<typeof escrituraFechaSchema>;
 
 /**
- * Escrituras (clave 630): estatus de escrituración por propiedad (`pdp.escriturada`).
+ * Escrituras (clave 630): estatus de escrituración por nave (`naves.escriturada`).
  * `true` = Escriturada, `false` = Pendiente. Para marcar Escriturada hace falta fecha:
- * llega en `fecha` o ya debe existir en el plan.
+ * llega en `fecha` o ya debe existir en la nave.
  */
 export const escrituraEstatusSchema = z.object({
   escriturada: z.boolean(),
@@ -147,7 +152,7 @@ export const escrituraEstatusSchema = z.object({
 });
 export type EscrituraEstatusDto = z.infer<typeof escrituraEstatusSchema>;
 
-/** Escrituras (clave 630): fecha de escrituración (`pdp.fechaEscrituracion`). `null` la limpia. */
+/** Escrituras (clave 630): fecha de escrituración (`naves.fechaEscrituracion`). `null` la limpia. */
 export const escrituraFechaRealSchema = z.object({
   fecha: FECHA.nullable(),
 });

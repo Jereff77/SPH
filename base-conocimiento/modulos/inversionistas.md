@@ -1,13 +1,13 @@
 ---
 modulo: Inversionistas / Propietarios (Ventas)
 estado: parcial              # Gestión de Cobranza + Dashboard gráfico + Planes + Escrituras en v2
-version_doc: 2.6
-ultima_actualizacion: 2026-11-24
+version_doc: 2.7
+ultima_actualizacion: 2026-12-16
 submodulos: [Gestión de Cobranza, Dashboard gráfico, Reportes, Planes, Configuración, Escrituras]
 rutas: [/ventas, /ventas/dashboard, /ventas/reportes, /ventas/planes, /ventas/escrituras]
-claves_permiso: [600, 610, 611, 620, 630]
+claves_permiso: [600, 610, 611, 620, 630, 631]
 tablas: [inversionista, inversionista_docs, propiedades, naves, kvasAsignados, pdp, pdpDetalle, pagos, rgPdp, rgPdpDetalle, raPdp, raPdpDetalle, comentarios, actividad, parques, v_rentasCombinadas, iaSesiones, iaConversaciones]
-palabras_clave: [inversionista, propietario, dueño, propiedad, nave, parque, vincular nave, nave disponible, nave vendida, situación, KVAs, KVAs Alta, KVAs Media, tipoTension, venta, plan de pagos, PDP, parcialidad, cobranza, cobranza real, pago, eliminar pago, terreno, construcción, ticket, descuento, saldo a favor, avance, renta garantizada, renta administrada, configuración, documentos, escrituración, dashboard, gráfico, atrasos, vencido, días de atraso, KPI, gestión de cobranza, reportes, estado de cuenta, vencidos, saldo vencido, exportar, CSV, PDF, JSON, Montse AI, asistente, IA, chat, OpenRouter, comentarios, razón social, inversionista no aparece, no aparece en planes, no aparece en el selector, sin clasificar, "trasladar saldo", "devolución", "escrituración pendiente", "nave no aparece disponible", "plan huérfano", "pdp huérfano", "pdp fantasma", "el plan no tiene parcialidades", "con plan pero vacío", "no me aparece el plan", "plan sin corrida", "total del plan en cero", "no puedo desvincular la nave", "no aparece el cliente en el selector", "no me sale el inversionista en aportaciones", "el cliente existe pero no lo encuentro para asignarlo", "cliente en papelera", "eliminar plan", "eliminar el plan de pagos", "borrar el plan", "eliminar plan completo", "no puedo eliminar la última parcialidad", "no me deja eliminar la partida", "quitar el plan para desvincular", "no aparece la nave en escrituras", "escrituras no muestra todas las naves", "sale sin plan en escrituras", "nave sin plan de pagos", "etiqueta sin plan", "lista completa de naves", "no puedo marcar escriturada", "no tiene fecha de escrituración", "faltan por escriturar no cuadra"]
+palabras_clave: [inversionista, propietario, dueño, propiedad, nave, parque, vincular nave, nave disponible, nave vendida, situación, KVAs, KVAs Alta, KVAs Media, tipoTension, venta, plan de pagos, PDP, parcialidad, cobranza, cobranza real, pago, eliminar pago, terreno, construcción, ticket, descuento, saldo a favor, avance, renta garantizada, renta administrada, configuración, documentos, escrituración, dashboard, gráfico, atrasos, vencido, días de atraso, KPI, gestión de cobranza, reportes, estado de cuenta, vencidos, saldo vencido, exportar, CSV, PDF, JSON, Montse AI, asistente, IA, chat, OpenRouter, comentarios, razón social, inversionista no aparece, no aparece en planes, no aparece en el selector, sin clasificar, "trasladar saldo", "devolución", "escrituración pendiente", "nave no aparece disponible", "plan huérfano", "pdp huérfano", "pdp fantasma", "el plan no tiene parcialidades", "con plan pero vacío", "no me aparece el plan", "plan sin corrida", "total del plan en cero", "no puedo desvincular la nave", "no aparece el cliente en el selector", "no me sale el inversionista en aportaciones", "el cliente existe pero no lo encuentro para asignarlo", "cliente en papelera", "eliminar plan", "eliminar el plan de pagos", "borrar el plan", "eliminar plan completo", "no puedo eliminar la última parcialidad", "no me deja eliminar la partida", "quitar el plan para desvincular", "no aparece la nave en escrituras", "escrituras no muestra todas las naves", "sale sin plan en escrituras", "nave sin plan de pagos", "etiqueta sin plan", "lista completa de naves", "no puedo marcar escriturada", "no tiene fecha de escrituración", "faltan por escriturar no cuadra", "escrituración de una nave sin plan", "marcar escriturada sin plan de pagos", "fecha de escrituración de la nave", "dónde se guarda la escrituración", "naves.escriturada", "bitácora de la nave escrituración", "exportar escrituras", "exportar escrituras PDF", "permiso exportar escrituras", "631", "faltan por escriturar de las 462 naves"]
 relacionado_con: [parques, arrendatarios, cxp, clientes, fideicomiso]
 ---
 
@@ -17,7 +17,7 @@ relacionado_con: [parques, arrendatarios, cxp, clientes, fideicomiso]
 - **Propósito:** gestionar la **cobranza** de los inversionistas/propietarios (planes de pago de compra
   de naves) y administrar sus datos, documentos, propiedades y planes.
 - **Rutas / permisos:** **Dashboard** `/ventas` (**600**) · **Planes** `/ventas/planes` (**610**).
-- **Etapa actual (v2):** Dashboard + Planes. **Reportes** (620) siguen en v1; **Escrituras** (630) rediseñada en v2.75.0.
+- **Etapa actual (v2):** Dashboard + Planes. **Reportes** (620) siguen en v1; **Escrituras** (630) rediseñada en v2.75.0; desde v2.88.0 el estatus y la fecha viven en la nave.
 
 > ⚠️ **Universo de cálculo (Dashboard y Planes, consistente):** parcialidades de propiedades con
 > `propiedades.pdpActivo = <filtro>`, **`propiedades.esTicket = false`** (el **parque de Tickets** —p. ej.
@@ -342,51 +342,69 @@ aplica a Dashboard/Reportes/saldos-vencidos, **NO** a este selector operativo de
   (hallazgo ALTO de monto negativo corregido; atomicidad/concurrencia resueltas con la RPC transaccional).
   La decisión de **cuándo** aplicarla sobre contratos es operativa del negocio (modifica el plan de pagos).
 
-## 3b. Escrituras (`/ventas/escrituras`, clave 630) — rediseñada en v2.75.0; lista TODAS las naves desde v2.84.0
-Pantalla de **seguimiento de escrituración por propiedad**. Desde **v2.84.0** es **una fila por nave** (todas); hasta v2.83.x era una fila por **plan de pagos (`pdp`)** de una nave
-vendida (status=true, `esTicket=false`), para ver de un vistazo **cuántas naves faltan por escriturar** y
-capturar la fecha. **Rediseño v2.75.0 (decisión de Jereff, 2026-10-06):** el estatus y la fecha dejaron de vivir
-en `pdpDetalle` (por pago) y pasaron a **`pdp.escriturada` / `pdp.fechaEscrituracion`** (por propiedad). Una
-propiedad tiene a lo más un `pdp` (verificado: 0 propiedades con 2+ planes; una nave, a lo más un plan activo). Hasta v2.83.x, Naves Disponibles/Bloqueadas **no se
-escrituraban** y no aparecían; las **21 naves Vendidas sin plan** tampoco.
-**⭐ v2.84.0 (petición de Jereff 2026-08-26 → aprobada 2026-11-24 con «basta con la etiqueta gris»; tablero #66 → terminado):**
-la pantalla lista **todas las naves activas** (`naves.status=true`, `esTicket=false`, de un parque con `status=true` y
-`esTicket=false`), tengan plan o no, sin importar su `situacion`. Al 24/11/2026: **462 naves = 213 con plan + 249 sin plan**
-(95 escrituradas · 118 pendientes; de las 249 sin plan, 20 ya tienen dueño vigente). Una nave **sin plan** sale con la
-etiqueta gris **«Sin plan»**, sin interruptor ni fecha (la escrituración vive en `pdp` y una nave sin `pdp` no tiene dónde
-guardarla); al **crearle un plan** pasa sola a **Pendiente** y ya se captura. Un plan activo **siempre** se muestra, aunque su
-nave o parque no pasen el filtro de visibles (comportamiento previo). El inversionista mostrado es el **dueño vigente**
-(`propiedades.status=true` y `PActual=true`); una propiedad dada de baja no cuenta.
-Cálculos sin vistas: `escrituras.service.ts` lee `pdp`, `propiedades`, `parques` y `naves` (paginado de a 1000 filas y `.in()` en lotes de 150 por el largo de la URL) y los une en memoria: `propiedades` → `naves`
-(`numNaveNAME`) → `parques` (`nomParque`) e `inversionista` (`razonsocial`). **Nunca se escribe «Ticket» en la UI**
-(los usuarios no distinguen naves de Tickets; el filtro es interno).
-- **Tarjetas (v2.84.0, cuatro):** **Total de naves** (con el detalle «N con plan de pagos») · **Sin plan de pagos** · **Escrituradas** (% de avance sobre las naves **con plan**) · **Faltan por escriturar** (% pendiente + barra
-  de avance). Se **adaptan a los filtros** (cuentan lo que se ve). **Faltan = naves con plan − escrituradas**: una nave
-  «Sin plan» no cuenta como pendiente ni como escriturada (tiene su propia tarjeta).
-- **Columnas:** **Parque** · **Nave** · **Inversionista** · **Estatus** (interruptor; en las naves sin plan, la etiqueta gris «Sin plan») · **Fecha de escrituración**
-  (`InputFecha` dd/mm/aaaa siempre visible; vacía resalta en azul). **Ya no hay Monto, Tipo Pago ni No. de pago.** En las naves «Sin plan» la fecha sale como «—».
-  Encabezado sticky azul, ordenable, filtros multi-selección (7c) en Parque/Nave/Inversionista/Estatus (Escriturada · Pendiente · Sin plan), buscador
-  (parque, nave, inversionista). Orden por defecto: parque → nave.
-- **Reglas:** para marcar **Escriturada la fecha es obligatoria** (la pantalla pide capturarla primero; el servidor
-  lo valida: 400 si no hay fecha) y **no se puede borrar la fecha de una nave Escriturada**. Pendiente puede tener
-  fecha (fecha prevista) o no. El estatus y la fecha se guardan al instante.
-- **Excel:** Parque · Nave · Inversionista · Estatus · Fecha, con fila de total («N naves · X escrituradas · Y pendientes · Z sin plan»); el Estatus de una nave sin plan sale como «Sin plan» y su fecha vacía.
-  Se arma en el navegador (ExcelJS) respetando búsqueda, filtros y orden — **excepción acordada** (contexto.md 7d).
-- **API:** `GET ventas/escrituras` → `{filas,total,conPlan,sinPlan,escrituradas,pendientes}` (cada fila lleva `tienePlan`; en las naves sin plan `idPdp` e `idPropiedad` son `null` y la pantalla no llama a los PATCH); `PATCH ventas/escrituras/:idPdp/estatus`
-  (`{escriturada, fecha?}`); `PATCH ventas/escrituras/:idPdp/fecha-escrituracion` (`{fecha}`, nullable). Se **eliminaron**
-  `.../monto` y `.../fecha` (fecha programada). `EscriturasService.actualizarFecha(idPdpDet…)` se **conserva** porque
-  lo usa **Fideicomiso** (reprogramar partidas, `pdpDetalle.fecha`).
-- **📌 BD (v2.75.0):** migración `pdp_escrituracion_estatus_fecha` (en `docs/escrituras/migracion-pdp-escrituracion.sql`):
-  `pdp.escriturada` (boolean NOT NULL DEFAULT false) + `pdp.fechaEscrituracion` (date), con `COMMENT ON`. Se copiaron
-  desde `pdpDetalle` (tipoPago='Escrituracion'): si alguna fila del plan estaba Escriturada → plan Escriturada con la
-  fecha más reciente (46 planes, todos con fecha; 5 planes tenían 2 filas con valores distintos y se resolvieron así).
-  Las columnas viejas de `pdpDetalle.escriturada/fechaEscrituracion` **quedan como respaldo, sin uso** (retirarlas es
-  un paso aparte, con autorización). Auditoría: `trg_auditoria` de `pdp` + bitácora `actividad` (pantalla «Escrituras»).
-- **Diseño:** mockup v2.75.0 en `docs/escrituras/escrituras.pen` (Pencil); v2.84.0 (todas las naves + «Sin plan») en
-  `docs/escrituras/escrituras-todas-las-naves.skydraw.json` (Skydraw).
-- **Pruebas (v2.84.0):** `escrituras.service.spec.ts` — 10 pruebas con Supabase falso en memoria (todas las naves, excluye
-  Tickets/bajas, dueño vigente vs. baja, nave sin plan → Pendiente al crear plan, plan activo siempre visible, orden
-  parque → nave numérico, >1000 naves paginado con inversionistas por lotes, error 500 genérico, solo lectura).
+## 3b. Escrituras (`/ventas/escrituras`, claves 630 y 631) — el dato vive en la NAVE desde v2.88.0
+Pantalla de **seguimiento de escrituración por nave**: **una fila por nave activa**, tenga o no plan de pagos, para ver
+de un vistazo **cuántas naves faltan por escriturar** y capturar el **estatus** (interruptor Escriturada / Pendiente) y la
+**fecha de escrituración**. Historia: hasta v2.43 el dato vivía por pago en `pdpDetalle`; **v2.75.0** (Jereff, 2026-10-06) lo pasó
+al plan (`pdp.escriturada` / `pdp.fechaEscrituracion`); **v2.84.0** listó todas las naves pero las «Sin plan» no tenían dónde
+guardarlo; **⭐ v2.88.0 (petición de Jereff, 2026-12-16: «en todos los que dicen sin plan necesitamos poder poner también la
+fecha… y marcar si aún están pendientes»; idea suya: «y si en lugar de guardar el dato en el plan lo hacemos en la nave»)**
+lo pasó a **`naves.escriturada` (boolean NOT NULL DEFAULT false) y `naves.fechaEscrituracion` (date)**.
+- **Fuente única vigente = la nave.** `pdp.escriturada`/`pdp.fechaEscrituracion` (y las de `pdpDetalle`) quedaron
+  **OBSOLETAS: valores congelados al 2026-12-16, ya no se leen ni se escriben** (su `COMMENT` en la BD lo dice). Nadie debe
+  responder ni calcular con ellas. Retirarlas es un pendiente aparte con autorización (tablero #89).
+- **Qué naves salen:** `naves.status=true`, `esTicket=false`, de un parque con `status=true` y `esTicket=false`, sin importar su
+  `situacion`; más, por comportamiento histórico, la nave de un plan activo aunque no pase ese filtro. Al 16/12/2026:
+  **462 naves** (215 con plan de pagos + 247 sin plan; 95 escrituradas). Nunca se escribe «Ticket» en la UI.
+- **Inversionista mostrado:** el de la propiedad del plan activo o, sin plan, el **dueño vigente** (`propiedades.status=true` y
+  `PActual=true`); una propiedad dada de baja no cuenta; puede salir «—» (p. ej. naves de Actitek sin dueño).
+- **Etiqueta «Sin plan»:** chip gris junto al número de nave, **solo informativa**: ya no limita nada, la fila se edita igual.
+  Crear un plan después **no cambia** la escrituración (es de la nave, no del plan).
+- **Tarjetas (cuatro, se adaptan a los filtros):** **Total de naves** (detalle «N con plan de pagos») · **Sin plan de pagos** ·
+  **Escrituradas** (% de avance sobre **todas** las naves mostradas) · **Faltan por escriturar** (= naves − escrituradas; barra de avance).
+  Hasta v2.87.x el avance y «Faltan» solo contaban las naves con plan; **desde v2.88.0 cuentan todas** (decisión de Jereff).
+- **Columnas:** Parque · Nave (+ chip «Sin plan») · Inversionista · Estatus (interruptor) · Fecha de escrituración (`InputFecha`
+  dd/mm/aaaa; vacía resalta en azul). Filtros multi-selección (7c) en Parque, Nave, Inversionista, Estatus (Escriturada · Pendiente)
+  y **Fecha de escrituración (v2.88.0; incluye «Sin fecha»)**; buscador (parque, nave, inversionista); orden por defecto parque → nave.
+- **Reglas:** para marcar **Escriturada la fecha es obligatoria** (la pantalla pide capturarla primero; el servidor lo valida: 400; y la
+  BD lo respalda con el CHECK `naves_escriturada_requiere_fecha`, que protege ante dos usuarios a la vez) y **no se puede borrar
+  la fecha de una nave Escriturada**. Pendiente puede tener fecha prevista o no. Se guarda al instante. Una fecha imposible
+  (30 de febrero) da 400. Mandar el mismo valor que ya tiene **no escribe ni registra nada**.
+- **Qué naves se pueden editar:** las mismas que el listado muestra (activa, no Tickets, parque activo no Tickets, o con plan
+  activo). Otra → 404 «Nave no encontrada».
+- **🧾 Bitácora de la nave (petición de Jereff, 2026-12-16):** cada cambio de estatus o de fecha queda en la **línea de tiempo de la
+  nave** (Parques ▸ nave ▸ historial) como evento **«Escrituración»** con el detalle («Pendiente → Escriturada · Fecha de
+  escrituración: — → 07/03/2026»), el **actor del JWT** y la fecha. La línea de tiempo se reconstruye de `auditoria`
+  (`trg_auditoria` de `naves`, actor no falsificable; `parques.service.ts › traducirEventoNave`); además se escribe en `actividad`
+  (pantalla «Escrituras»). **Historial anterior:** los cambios hechos antes del 16/12/2026 estaban en la auditoría de `pdp` y la línea de
+  tiempo **los sigue mostrando** como el mismo evento. La copia inicial de datos se hizo con la auditoría apagada para no inventar 95
+  eventos falsos.
+- **Exportar (Excel y PDF; v2.88.0):** lo **arma el servidor** (regla de Jereff; antes el Excel se armaba en el navegador): el cliente
+  manda solo el **estado de filtros** (`formato`, `filtros`, `q`, `orden`), el servidor vuelve a consultar y filtrar, imprime los
+  filtros activos y el resumen («N naves · X escrituradas · Y pendientes · Z sin plan de pagos»). Columnas: Parque · Nave ·
+  Inversionista · Plan de pagos (Con plan / Sin plan) · Estatus · Fecha. Permiso: **631 «Exportar escrituras» (alta en el catálogo `segModulos`: Inversionistas ▸ Escrituras ▸ Exportar; se asigna en la pantalla de permisos) o 630** (cualquiera de los
+  dos, igual que Arrendatarios 20/25: nadie pierde la exportación que ya tenía). Cada exportación queda en `actividad`
+  («ExportarEscrituras»). Topes: Excel 5 000 filas y PDF 1 500 (el mensaje pide acotar con filtros).
+- **API:** `GET ventas/escrituras` → `{filas,total,conPlan,sinPlan,escrituradas,pendientes}` (cada fila: `idNave` siempre; `idPdp` e
+  `idPropiedad` solo si hay plan; `tienePlan`, `escriturada`, `fechaEscrituracion`); **`PATCH ventas/escrituras/:idNave/estatus`**
+  (`{escriturada, fecha?}`) y **`PATCH ventas/escrituras/:idNave/fecha-escrituracion`** (`{fecha}`, nullable) — antes iban por `:idPdp`
+  (cambio de v2.88.0); **`GET ventas/escrituras/exportar`** (clave 630 o 631). `EscriturasService.actualizarFecha(idPdpDet…)` se
+  **conserva** porque lo usa **Fideicomiso** (reprogramar partidas, `pdpDetalle.fecha`).
+- **📌 BD:** migración `naves_escrituracion` (2026-12-16): agrega las dos columnas a `naves` (con `COMMENT ON`), copia el estatus y la
+  fecha desde los 215 planes activos (95 escrituradas, ninguna nave tenía más de un plan), y agrega el CHECK
+  `naves_escriturada_requiere_fecha`. Los `COMMENT` de `pdp.escriturada` / `pdp.fechaEscrituracion` se cambiaron a «OBSOLETA».
+  Antes: v2.75.0 `pdp_escrituracion_estatus_fecha` (`docs/escrituras/migracion-pdp-escrituracion.sql`).
+- **Decisión abierta (tablero #87):** si se **cancela una venta o se da de baja la propiedad**, la nave **conserva** «Escriturada» y su
+  fecha (hoy no se reinicia): el siguiente comprador la heredaría. Jereff lo pregunta en reunión; mientras tanto se deja así.
+  Un **traspaso a otro inversionista tampoco la reinicia** (decisión de Jereff, 2026-12-16).
+- **Diseño:** v2.75.0 `docs/escrituras/escrituras.pen` (Pencil); v2.84.0 `docs/escrituras/escrituras-todas-las-naves.skydraw.json`
+  (Skydraw). v2.88.0 **sin mockup nuevo**: reutiliza el mismo interruptor y el mismo campo de fecha de las demás filas.
+- **Pruebas:** `escrituras.service.spec.ts` (listado: todas las naves, nave sin plan escriturada cuenta, crear plan no cambia la
+  escrituración, Tickets/bajas fuera, orden, >1000 naves paginado, 500 genérico; mutaciones: estatus y fecha en `naves` a nombre del
+  actor, fecha obligatoria, mismas reglas que el listado, sin cambio no registra, fechas imposibles),
+  `parques.historial-escrituracion.spec.ts` (eventos de la línea de tiempo) y las de la exportación del servidor (filtros, archivos,
+  paridad web⇄servidor, topes). `consultas.service.spec.ts` cubre la regla que se le enseña al agente (ver §9).
+- **Revisión adversarial (Opus, 2026-12-16):** sin hallazgos ALTA; se corrigieron 7 MEDIA/BAJA en la misma versión.
 
 ## 4. Modelo de datos (todo EXISTENTE; sin DDL nuevo)
 - **Catálogo/propietario:** `inversionista` (PK `idInversionista`), `inversionista_docs`, `propiedades`
@@ -395,7 +413,7 @@ Cálculos sin vistas: `escrituras.service.ts` lee `pdp`, `propiedades`, `parques
 - **KVAs:** `kvasAsignados` (`idNave`, `idParque`, `cantKvas`, `tipoTension` [1=Alta/2=Media], `tipoContrato`,
   `status`) — KVAs por nave para las tarjetas de Propiedades.
 - **Plan de pagos:** `pdp` (PK `idPdp`), `pdpDetalle` (PK `idPdpDet`, parcialidades; incl. `escriturada`
-  boolean + `fechaEscrituracion` date, de v2.44.0: **ya sin uso desde v2.75.0**, el estatus/fecha viven en `pdp`), `pagos` (PK `idPago`, cobros con
+  boolean + `fechaEscrituracion` date, de v2.44.0: **ya sin uso desde v2.75.0**; `pdp.escriturada`/`fechaEscrituracion` también **OBSOLETAS desde v2.88.0**: el estatus/fecha de escrituración viven en `naves`), `pagos` (PK `idPago`, cobros con
   `tipomovimiento`/`tipoOperacion`/`comprobante`).
 - **Bitácora:** `comentarios` (origen 'Ventas' por defecto), `actividad`.
 - **Rentas (lectura):** `rgPdp`/`rgPdpDetalle`, `raPdp`/`raPdpDetalle`.
@@ -433,8 +451,8 @@ Cálculos sin vistas: `escrituras.service.ts` lee `pdp`, `propiedades`, `parques
   `ventas/reportes/vencidos`, `ventas/reportes/vencidos-resumen`, `ventas/reportes/vencidos-evolucion`
   (todos con filtros anio/mes/razonsocial/parque/propiedad). Backend `reportes.service.ts` → RPCs
   `v_pdpdetalle_get_*`.
-- **Escrituras (630):** ver §3b (v2.75.0; todas las naves desde v2.84.0): `GET ventas/escrituras`, `PATCH ventas/escrituras/:idPdp/estatus` y
-  `PATCH ventas/escrituras/:idPdp/fecha-escrituracion`. Backend: `escrituras.service.ts`.
+- **Escrituras (630/631):** ver §3b (dato en la nave desde v2.88.0): `GET ventas/escrituras`, `PATCH ventas/escrituras/:idNave/estatus`,
+  `PATCH ventas/escrituras/:idNave/fecha-escrituracion` y `GET ventas/escrituras/exportar`. Backend: `escrituras.service.ts`.
 
 ## 6. Seguridad
 - `JwtAuthGuard + PermisoGuard`; Dashboard con **600**, Planes/Config/Comentarios con **610**. SSE con
@@ -499,18 +517,31 @@ Cálculos sin vistas: `escrituras.service.ts` lee `pdp`, `propiedades`, `parques
   también está activo y no es de Tickets (`EscriturasService.listar()`, `apps/api/src/modules/ventas/escrituras.service.ts`).
   **No** depende de la `situacion` (Disponible/Vendida) ni de tener plan. Si una nave no sale, está dada de baja, es de
   Tickets o su parque está inactivo/de Tickets. Antes de v2.84.0 solo salían las naves con plan de pagos.
-- **"Sale «Sin plan» y no puedo marcarla Escriturada / no tiene fecha"** → una nave **sin plan de pagos activo** no tiene
-  fila en `pdp`, y la escrituración se guarda en `pdp.escriturada` / `pdp.fechaEscrituracion`; por eso su fila no tiene
-  interruptor ni fecha (la pantalla no llama al servidor para ella). Solución: **crear el plan** en Ventas → Planes; la
-  nave pasa sola a **Pendiente** y ahí se captura la escrituración. «Sin plan» **no** es un estatus que se pueda cambiar.
+- **"Sale «Sin plan» y no puedo marcarla Escriturada / no tiene fecha"** → desde **v2.88.0 sí se puede**: la escrituración
+  se guarda en la **nave** (`naves.escriturada` / `naves.fechaEscrituracion`), no en el plan; «Sin plan» es solo una etiqueta
+  informativa y la fila tiene interruptor y fecha como las demás. Si aún no ve el interruptor en una nave «Sin plan», le falta
+  recargar la página (`Ctrl+Shift+F5`) para tener la versión 2.88.0 o superior. Para marcar Escriturada hay que capturar primero la fecha.
 - **"Aquí sale «Sin plan» pero en Planes/Cobranza parece tener plan"** → Escrituras se guía por la **fila activa de `pdp`**
   (`status=true`, `esTicket=false`), no por las banderas de `propiedades` (`pdpActivo`/`tienenPdp`/`idPdp`). Hay 18
   propiedades heredadas de v1 con `pdpActivo=true` e `idPdp` vacío (una sin fila en `pdp`) que aquí salen «Sin plan»:
   es el dato real. **Decisión cerrada de Jereff (2026-08-05): no se sanean de oficio**; si el cliente topa con una se
-  atiende como ticket y con su autorización.
-- **"Faltan por escriturar no cuadra con el Total de naves"** → es correcto: **Faltan = naves con plan − escrituradas**;
-  las «Sin plan» tienen su propia tarjeta y no cuentan como pendientes, y el % de avance se calcula solo sobre las naves
-  con plan. Las tarjetas y el Excel respetan los filtros activos (cuentan lo que se ve).
+  atiende como ticket y con su autorización. (Desde v2.88.0 eso ya no impide capturar su escrituración.)
+- **"Faltan por escriturar no cuadra con el Total de naves"** → desde **v2.88.0** debe cuadrar: **Faltan = Total de naves −
+  Escrituradas** (cuentan **todas** las naves, con plan o sin plan). Hasta v2.87.x solo contaba las naves con plan. Las tarjetas y el
+  archivo exportado respetan los filtros activos (cuentan lo que se ve).
+- **"¿Dónde se guarda la escrituración?" / "¿de qué fecha me baso?"** → ⛔ **SOLO de `naves.escriturada` y
+  `naves.fechaEscrituracion`**. **Nunca** de `pdp.escriturada` / `pdp.fechaEscrituracion` (ni las de `pdpDetalle`): están
+  **OBSOLETAS** (congeladas el 2026-12-16) y darían un dato viejo. Para «¿qué naves faltan por escriturar?» se cuentan las
+  `naves` activas (`status=true`, `esTicket=false`) con `escriturada=false`; el plan de pagos no es requisito. Para «¿quién la
+  cambió y cuándo?» está la **línea de tiempo de la nave** (evento «Escrituración») o `auditoria` con `entidad='naves'`.
+- **"Se cambió la escrituración de una nave: ¿dónde queda registrado?"** → en la **bitácora (línea de tiempo) de la nave**:
+  evento «Escrituración» con el antes → después, quién y cuándo (v2.88.0). Cambios anteriores al 16/12/2026 salen igual (venían del plan).
+- **"No puedo exportar Escrituras" / "¿quién puede exportar?"** → hace falta la clave **631 «Exportar escrituras»** o la 630 (ver la
+  pantalla); la exportación (Excel o PDF) la arma el servidor con los filtros que se ven. Si dice que son demasiadas filas, acotar con
+  filtros (Excel hasta 5 000, PDF hasta 1 500).
+- **"Cancelé la venta / di de baja la propiedad y la nave sigue Escriturada"** → es lo esperado por ahora: la escrituración es de la
+  nave y **no se reinicia sola** (tablero #87, decisión pendiente de Jereff). Se corrige a mano en Escrituras: pasar a Pendiente
+  (la fecha se conserva; puede cambiarse).
 - **"El inversionista de una nave sin plan"** → el nombre sale del **dueño vigente** (`propiedades.status=true` y
   `PActual=true`); una nave sin plan puede tenerlo (20 al 24/11/2026) o salir sin inversionista.
 

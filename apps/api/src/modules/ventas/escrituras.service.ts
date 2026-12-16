@@ -6,6 +6,22 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { SupabaseService } from '../../common/supabase/supabase.service.js';
+import {
+  CONTENT_TYPE_PDF,
+  CONTENT_TYPE_XLSX,
+  descargarLogoPdf,
+  generadoMexico,
+  hoyMexico,
+  type ArchivoExportado,
+} from '../../common/utils/exportacion.js';
+import { ConfiguracionService } from '../configuracion/configuracion.service.js';
+import { generarPdf, generarXlsx } from './escrituras.export.js';
+import {
+  aplicarFiltros,
+  describirFiltros,
+  totalesEscrituras,
+  type ExportarEscriturasQuery,
+} from './escrituras.filtros.js';
 
 type Db = ReturnType<SupabaseService['comoActor']>;
 
@@ -15,6 +31,11 @@ const fmtFecha = (f: string | null | undefined) => f ?? '-';
 const PAGE = 1000;
 /** Máximo de ids por consulta `.in(...)`: evita URLs enormes. */
 const LOTE_IN = 150;
+/** Máximo de naves que entran en un archivo; más que eso → 400 con instrucción de acotar con filtros. */
+export const MAX_FILAS_EXPORTACION = 5000;
+/** Máximo para PDF (armarlo es CPU síncrona que bloquea el hilo; mismo tope que el reporte de Traspasos). */
+export const MAX_FILAS_PDF = 1500;
+const MAX_COMENTARIO_ACTIVIDAD = 900;
 
 const lotes = <T>(xs: T[], n: number): T[][] => {
   const out: T[][] = [];
@@ -23,14 +44,14 @@ const lotes = <T>(xs: T[], n: number): T[][] => {
 };
 
 /**
- * Fila de la pantalla Escrituras: una por plan de pagos (`pdp`) activo y una por cada
- * nave que todavía no tiene plan (`tienePlan = false`: sin estatus ni fecha que capturar).
+ * Fila de la pantalla Escrituras: una por nave (con o sin plan de pagos). El estatus y la
+ * fecha de escrituración viven en la nave (`naves.escriturada` / `naves.fechaEscrituracion`).
  */
 export interface EscrituraRow {
-  /** Plan de pagos; `null` mientras la nave no tenga un plan activo. */
+  /** Plan de pagos activo de la nave (solo informativo); `null` si no tiene. */
   idPdp: string | null;
   idPropiedad: string | null;
-  idNave: string | null;
+  idNave: string;
   idInversionista: string | null;
   /** Parque (nomParque) — para filtrar por parque de forma independiente. */
   parque: string | null;
@@ -38,15 +59,15 @@ export interface EscrituraRow {
   numNave: string | null;
   /** Razón social del inversionista (con respaldo a nombre+apellido). */
   inversionista: string | null;
-  /** `false` = la nave no tiene plan de pagos (se muestra «Sin plan»). */
+  /** `false` = la nave no tiene plan de pagos (informativo: no limita la captura). */
   tienePlan: boolean;
-  /** Estatus manual: `true` = Escriturada, `false` = Pendiente (siempre `false` sin plan). */
+  /** Estatus manual: `true` = Escriturada, `false` = Pendiente. */
   escriturada: boolean;
-  /** Fecha de escrituración (obligatoria cuando está Escriturada; `null` sin plan). */
+  /** Fecha de escrituración (obligatoria cuando está Escriturada). */
   fechaEscrituracion: string | null;
 }
 
-/** Respuesta del listado: todas las filas y los conteos (escrituradas/pendientes solo cuentan naves con plan). */
+/** Respuesta del listado: todas las filas y los conteos (escrituradas/pendientes cuentan todas las naves). */
 export interface EscriturasResp {
   filas: EscrituraRow[];
   /** Todas las naves mostradas (con plan + sin plan). */
@@ -60,8 +81,6 @@ export interface EscriturasResp {
 interface PlanDb {
   idPdp: string;
   idPropiedad: string | null;
-  escriturada: boolean;
-  fechaEscrituracion: string | null;
 }
 interface PropiedadDb {
   idPropiedad: string;
@@ -75,6 +94,8 @@ interface NaveDb {
   numNave: number | null;
   numNaveNAME: string | null;
   idParque: string | null;
+  escriturada: boolean;
+  fechaEscrituracion: string | null;
 }
 interface ParqueDb {
   idParque: string;
@@ -86,28 +107,32 @@ type FilaBase = Pick<
   'idPdp' | 'idPropiedad' | 'idNave' | 'idInversionista' | 'tienePlan' | 'escriturada' | 'fechaEscrituracion'
 >;
 
+const COLS_NAVE = 'idNave, numNave, numNaveNAME, idParque, escriturada, fechaEscrituracion';
+
 /**
- * Ventas > Escrituras (clave 630). Seguimiento de la escrituración **por nave**:
- * una fila por plan de pagos (`pdp`) de una nave vendida, con su estatus
- * (`pdp.escriturada`) y su fecha (`pdp.fechaEscrituracion`), ambos editables aquí,
- * **más una fila «Sin plan» por cada nave que aún no tiene plan** (lista completa de
- * naves; sin nada que editar: la escrituración vive dentro del plan de pagos y la
- * nave pasa sola a «Pendiente» cuando se le crea uno).
+ * Ventas > Escrituras (clave 630). Seguimiento de la escrituración **por nave**: una fila
+ * por nave (tenga o no plan de pagos), con su estatus (`naves.escriturada`) y su fecha
+ * (`naves.fechaEscrituracion`), ambos editables aquí. Desde 2026-12-16 el dato vive en la
+ * nave y no en el plan (`pdp.escriturada` ya no se lee ni se escribe).
  * Cálculos sin vistas (desde tablas base) y **excluyendo el parque de Tickets**
- * (regla del módulo). Toda mutación se audita con `comoActor(uid)` + bitácora `actividad`.
+ * (regla del módulo). Toda mutación se audita con `comoActor(uid)`: el trigger
+ * `trg_auditoria` de `naves` la deja en la línea de tiempo de la nave (+ bitácora `actividad`).
  */
 @Injectable()
 export class EscriturasService {
   private readonly logger = new Logger(EscriturasService.name);
 
-  constructor(private readonly supabase: SupabaseService) {}
+  constructor(
+    private readonly supabase: SupabaseService,
+    private readonly configuracion: ConfiguracionService,
+  ) {}
 
   async listar(): Promise<EscriturasResp> {
     const [planes, propiedades, parquesLista] = await Promise.all([
       this.leerPaginas<PlanDb>('pdp', (desde, hasta) =>
         this.supabase.admin
           .from('pdp')
-          .select('idPdp, idPropiedad, escriturada, fechaEscrituracion')
+          .select('idPdp, idPropiedad')
           .eq('status', true)
           .eq('esTicket', false)
           .order('idPdp', { ascending: true })
@@ -144,7 +169,7 @@ export class EscriturasService {
         : await this.leerPaginas<NaveDb>('naves', (desde, hasta) =>
             this.supabase.admin
               .from('naves')
-              .select('idNave, numNave, numNaveNAME, idParque')
+              .select(COLS_NAVE)
               .eq('status', true)
               .eq('esTicket', false)
               .in('idParque', idsParque)
@@ -167,7 +192,7 @@ export class EscriturasService {
     for (const grupo of lotes(navesDePlanes, LOTE_IN)) {
       const { data, error } = await this.supabase.admin
         .from('naves')
-        .select('idNave, numNave, numNaveNAME, idParque')
+        .select(COLS_NAVE)
         .in('idNave', grupo);
       if (error) this.fallo('naves de planes', error.message);
       for (const n of (data ?? []) as NaveDb[]) navesMap.set(n.idNave, n);
@@ -195,32 +220,25 @@ export class EscriturasService {
         duenoVigente.set(p.idNave, p.idInversionista);
     }
 
-    // Filas con plan (una por plan) + filas sin plan (una por nave visible sin plan).
-    const bases: FilaBase[] = [];
-    const navesConPlan = new Set<string>();
+    // Una fila por nave: las visibles + las de un plan activo (aunque no cumplan el filtro).
+    // El estatus y la fecha salen de la nave; el plan solo aporta el inversionista y «tienePlan».
+    const planPorNave = new Map<string, PlanDb>();
     for (const pl of planes) {
-      const prop = pl.idPropiedad ? propPorId.get(pl.idPropiedad) : undefined;
-      if (prop?.idNave) navesConPlan.add(prop.idNave);
-      bases.push({
-        idPdp: pl.idPdp,
-        idPropiedad: pl.idPropiedad,
-        idNave: prop?.idNave ?? null,
-        idInversionista: prop?.idInversionista ?? null,
-        tienePlan: true,
-        escriturada: pl.escriturada,
-        fechaEscrituracion: pl.fechaEscrituracion,
-      });
+      const idNave = pl.idPropiedad ? propPorId.get(pl.idPropiedad)?.idNave : null;
+      if (idNave && !planPorNave.has(idNave)) planPorNave.set(idNave, pl);
     }
-    for (const nv of visibles) {
-      if (navesConPlan.has(nv.idNave)) continue;
+    const bases: FilaBase[] = [];
+    for (const nv of navesMap.values()) {
+      const pl = planPorNave.get(nv.idNave);
+      const prop = pl?.idPropiedad ? propPorId.get(pl.idPropiedad) : undefined;
       bases.push({
-        idPdp: null,
-        idPropiedad: null,
+        idPdp: pl?.idPdp ?? null,
+        idPropiedad: pl?.idPropiedad ?? null,
         idNave: nv.idNave,
-        idInversionista: duenoVigente.get(nv.idNave) ?? null,
-        tienePlan: false,
-        escriturada: false,
-        fechaEscrituracion: null,
+        idInversionista: prop?.idInversionista ?? duenoVigente.get(nv.idNave) ?? null,
+        tienePlan: !!pl,
+        escriturada: nv.escriturada,
+        fechaEscrituracion: nv.fechaEscrituracion,
       });
     }
 
@@ -243,7 +261,7 @@ export class EscriturasService {
     }
 
     const filas: EscrituraRow[] = bases.map((b) => {
-      const nv = b.idNave ? navesMap.get(b.idNave) : undefined;
+      const nv = navesMap.get(b.idNave);
       return {
         ...b,
         parque: nv?.idParque ? (parquesMap.get(nv.idParque) ?? null) : null,
@@ -261,15 +279,90 @@ export class EscriturasService {
     );
 
     const conPlan = filas.filter((f) => f.tienePlan).length;
-    const escrituradas = filas.filter((f) => f.tienePlan && f.escriturada).length;
+    const escrituradas = filas.filter((f) => f.escriturada).length;
     return {
       filas,
       total: filas.length,
       conPlan,
       sinPlan: filas.length - conPlan,
       escrituradas,
-      pendientes: conPlan - escrituradas,
+      pendientes: filas.length - escrituradas,
     };
+  }
+
+  /**
+   * `GET ventas/escrituras/exportar`: vuelve a consultar (`listar`), aplica el mismo estado de filtros que
+   * muestra la pantalla y arma el archivo (Excel o PDF) con los filtros activos y el resumen impresos.
+   * ⛔ El cliente solo manda el estado de filtros, nunca filas. Deja rastro en la bitácora `actividad`.
+   */
+  async exportar(q: ExportarEscriturasQuery, actorUid: string): Promise<ArchivoExportado> {
+    const { filas } = await this.listar();
+    const filtradas = aplicarFiltros(filas, q.filtros, q.q, q.orden);
+    if (filtradas.length > MAX_FILAS_EXPORTACION)
+      throw new BadRequestException(
+        `El reporte tiene ${filtradas.length.toLocaleString('es-MX')} naves y el máximo para exportar es ${MAX_FILAS_EXPORTACION.toLocaleString('es-MX')}. Acota el reporte con filtros o con la búsqueda e inténtalo de nuevo.`,
+      );
+    if (q.formato === 'pdf' && filtradas.length > MAX_FILAS_PDF)
+      throw new BadRequestException(
+        `El reporte tiene ${filtradas.length.toLocaleString('es-MX')} naves y el PDF admite como máximo ${MAX_FILAS_PDF.toLocaleString('es-MX')}. Descárgalo en Excel o acota el reporte con filtros o con la búsqueda.`,
+      );
+
+    const filtrosTexto = describirFiltros(q.filtros, q.q);
+    const datos = {
+      filas: filtradas,
+      totales: totalesEscrituras(filtradas),
+      filtrosTexto,
+      generado: generadoMexico(),
+    };
+
+    const archivo: ArchivoExportado =
+      q.formato === 'xlsx'
+        ? {
+            buffer: await generarXlsx(datos),
+            nombre: `escrituras_${hoyMexico()}.xlsx`,
+            contentType: CONTENT_TYPE_XLSX,
+          }
+        : {
+            buffer: generarPdf({ ...datos, logo: await descargarLogoPdf(this.configuracion) }),
+            nombre: `escrituras_${hoyMexico()}.pdf`,
+            contentType: CONTENT_TYPE_PDF,
+          };
+
+    await this.registrarExportacion(actorUid, q, filtradas.length, filtrosTexto);
+    return archivo;
+  }
+
+  /**
+   * Rastro de la exportación en la bitácora `actividad` (entorno 3 = web/servidor). Si el registro falla, la
+   * descarga no se corta, pero el detalle queda en el log del servidor.
+   */
+  private async registrarExportacion(
+    actorUid: string,
+    q: ExportarEscriturasQuery,
+    nFilas: number,
+    filtrosTexto: string,
+  ): Promise<void> {
+    const comentario = `Exportó las escrituras a ${q.formato === 'xlsx' ? 'Excel' : 'PDF'} (${nFilas} ${nFilas === 1 ? 'nave' : 'naves'}). Filtros: ${filtrosTexto}`.slice(
+      0,
+      MAX_COMENTARIO_ACTIVIDAD,
+    );
+    try {
+      const { error } = await this.supabase.comoActor(actorUid).from('actividad').insert({
+        uid: actorUid,
+        entorno: 3,
+        logeado: true,
+        pantalla: 'Escrituras',
+        widget: 'Button',
+        nomwidget: 'ExportarEscrituras',
+        comentario,
+        version: 'erp-v2',
+      });
+      if (error) throw new Error(error.message);
+    } catch (e) {
+      this.logger.warn(
+        `No se pudo registrar la exportación en actividad (uid=${actorUid}, formato=${q.formato}, filas=${nFilas}, filtros="${filtrosTexto}"): ${e instanceof Error ? e.message : String(e)}`,
+      );
+    }
   }
 
   /** Lee una consulta completa por páginas de 1000 (hay que ordenar por una clave estable). */
@@ -326,35 +419,34 @@ export class EscriturasService {
   }
 
   /**
-   * Cambia el estatus (Escriturada / Pendiente). Para marcar Escriturada hace falta
-   * una fecha: la que llega en `fecha` o, si no, la que ya tiene el plan.
+   * Cambia el estatus (Escriturada / Pendiente) de una nave. Para marcar Escriturada hace
+   * falta una fecha: la que llega en `fecha` o, si no, la que ya tiene la nave.
    */
   async actualizarEstatus(
-    idPdp: string,
+    idNave: string,
     escriturada: boolean,
     fecha: string | null | undefined,
     actorUid: string,
   ): Promise<{ ok: true }> {
-    const plan = await this.cargar(idPdp);
-    const fechaFinal = fecha ?? plan.fechaEscrituracion;
+    const nave = await this.cargar(idNave);
+    const fechaFinal = fecha ?? nave.fechaEscrituracion;
     if (escriturada && !fechaFinal) {
       throw new BadRequestException('Captura la fecha de escrituración para marcarla como Escriturada.');
     }
+    // Sin cambio real no se escribe ni se registra nada (la bitácora no debe decir «Escriturada → Escriturada»).
+    if (nave.escriturada === escriturada && (!fecha || fecha === nave.fechaEscrituracion)) return { ok: true };
     const cambios: { escriturada: boolean; fechaEscrituracion?: string } = { escriturada };
     if (fecha) cambios.fechaEscrituracion = fecha;
 
     const db = this.supabase.comoActor(actorUid);
-    const { error } = await db.from('pdp').update(cambios).eq('idPdp', idPdp);
-    if (error) {
-      this.logger.error(`Error actualizando estatus ${idPdp}: ${error.message}`);
-      throw new InternalServerErrorException('No se pudo actualizar el estatus.');
-    }
+    const { error } = await db.from('naves').update(cambios).eq('idNave', idNave);
+    if (error) this.falloEscritura('estatus', idNave, error);
     await this.registrarActividad(db, {
       widget: 'switch',
       nomwidget: 'Estatus de escrituración',
-      comentario: `Estatus de escrituración: ${plan.escriturada ? 'Escriturada' : 'Pendiente'} → ${
+      comentario: `Estatus de escrituración: ${nave.escriturada ? 'Escriturada' : 'Pendiente'} → ${
         escriturada ? 'Escriturada' : 'Pendiente'
-      }${fecha ? ` (fecha ${fecha})` : ''} | idPdp${idPdp}`,
+      }${fecha ? ` (fecha ${fecha})` : ''} | idNave${idNave}`,
       actorUid,
     });
     return { ok: true };
@@ -362,47 +454,92 @@ export class EscriturasService {
 
   /** Actualiza la fecha de escrituración (`null` la limpia; no se puede limpiar si está Escriturada). */
   async actualizarFechaEscrituracion(
-    idPdp: string,
+    idNave: string,
     fecha: string | null,
     actorUid: string,
   ): Promise<{ ok: true }> {
-    const plan = await this.cargar(idPdp);
-    if (!fecha && plan.escriturada) {
+    const nave = await this.cargar(idNave);
+    if (!fecha && nave.escriturada) {
       throw new BadRequestException(
         'Una escrituración marcada como Escriturada necesita fecha. Cámbiala a Pendiente primero.',
       );
     }
+    if ((fecha ?? null) === (nave.fechaEscrituracion ?? null)) return { ok: true };
     const db = this.supabase.comoActor(actorUid);
-    const { error } = await db.from('pdp').update({ fechaEscrituracion: fecha }).eq('idPdp', idPdp);
-    if (error) {
-      this.logger.error(`Error actualizando fecha de escrituración ${idPdp}: ${error.message}`);
-      throw new InternalServerErrorException('No se pudo actualizar la fecha de escrituración.');
-    }
+    const { error } = await db.from('naves').update({ fechaEscrituracion: fecha }).eq('idNave', idNave);
+    if (error) this.falloEscritura('fecha', idNave, error);
     await this.registrarActividad(db, {
       widget: 'input',
       nomwidget: 'Fecha de escrituración',
-      comentario: `Fecha de escrituración de ${plan.fechaEscrituracion ?? '-'} a ${
+      comentario: `Fecha de escrituración de ${nave.fechaEscrituracion ?? '-'} a ${
         fecha ?? '-'
-      } | idPdp${idPdp}`,
+      } | idNave${idNave}`,
       actorUid,
     });
     return { ok: true };
   }
 
-  private async cargar(idPdp: string) {
+  /**
+   * Nave editable = la que `listar` muestra: activa, que no es de Tickets y de un parque activo
+   * que tampoco lo es — o, como excepción histórica, una nave con plan de pagos activo.
+   */
+  private async cargar(idNave: string) {
     const { data, error } = await this.supabase.admin
-      .from('pdp')
-      .select('idPdp, status, esTicket, escriturada, fechaEscrituracion')
-      .eq('idPdp', idPdp)
+      .from('naves')
+      .select('idNave, idParque, status, esTicket, escriturada, fechaEscrituracion')
+      .eq('idNave', idNave)
       .maybeSingle();
     if (error) {
-      this.logger.error(`Error cargando plan ${idPdp}: ${error.message}`);
-      throw new InternalServerErrorException('No se pudo cargar el plan de pagos.');
+      this.logger.error(`Error cargando nave ${idNave}: ${error.message}`);
+      throw new InternalServerErrorException('No se pudo cargar la nave.');
     }
-    if (!data || data.status === false || data.esTicket) {
-      throw new NotFoundException('Escrituración no encontrada.');
-    }
+    if (!data || !(await this.esEditable(data))) throw new NotFoundException('Nave no encontrada.');
     return data;
+  }
+
+  private async esEditable(nave: {
+    idNave: string;
+    idParque: string | null;
+    status: boolean | null;
+    esTicket: boolean;
+  }): Promise<boolean> {
+    if (nave.status === true && !nave.esTicket && nave.idParque) {
+      const { data, error } = await this.supabase.admin
+        .from('parques')
+        .select('idParque')
+        .eq('idParque', nave.idParque)
+        .eq('status', true)
+        .eq('esTicket', false)
+        .maybeSingle();
+      if (error) this.fallo('parque de la nave', error.message);
+      if (data) return true;
+    }
+    // Nave fuera del filtro pero con plan de pagos activo: `listar` la sigue mostrando.
+    const { data: props, error: errProps } = await this.supabase.admin
+      .from('propiedades')
+      .select('idPropiedad')
+      .eq('idNave', nave.idNave);
+    if (errProps) this.fallo('propiedades de la nave', errProps.message);
+    const ids = (props ?? []).map((p) => p.idPropiedad);
+    if (ids.length === 0) return false;
+    const { data: planes, error: errPlanes } = await this.supabase.admin
+      .from('pdp')
+      .select('idPdp')
+      .in('idPropiedad', ids)
+      .eq('status', true)
+      .eq('esTicket', false)
+      .limit(1);
+    if (errPlanes) this.fallo('plan de la nave', errPlanes.message);
+    return (planes ?? []).length > 0;
+  }
+
+  /** La restricción `naves_escriturada_requiere_fecha` respalda la regla ante una carrera de dos usuarios. */
+  private falloEscritura(que: string, idNave: string, error: { code?: string; message: string }): never {
+    this.logger.error(`Error actualizando ${que} de escrituración ${idNave}: ${error.message}`);
+    if (error.code === '23514') {
+      throw new BadRequestException('Una nave Escriturada necesita fecha de escrituración.');
+    }
+    throw new InternalServerErrorException('No se pudo actualizar la escrituración.');
   }
 
   /** Inserta un registro en la bitácora `actividad` (entorno 3 = web/servidor). */

@@ -56,8 +56,8 @@ Table "pdp" [note: 'RLS: habilitado.'] {
   "esTicket" boolean [not null, default: false]
   "montoPagado" "double precision" [default: '0']
   "MontoCompleto" boolean [default: ` CASE WHEN (monto IS NULL) THEN NULL::boolean `]
-  "escriturada" boolean [not null, default: false, note: 'Estatus de escrituración de la propiedad: true = Escriturada, false = Pendiente.']
-  "fechaEscrituracion" date [note: 'Fecha de escrituración de la propiedad (capturada en Ventas > Escrituras).']
+  "escriturada" boolean [not null, default: false, note: 'OBSOLETA desde 2026-12-16 (v2.88.0): el estatus de escrituración vive en naves.escriturada. Valores congelados; no leer ni escribir.']
+  "fechaEscrituracion" date [note: 'OBSOLETA desde 2026-12-16 (v2.88.0): la fecha de escrituración vive en naves.fechaEscrituracion. Valores congelados; no leer ni escribir.']
 
   indexes {
     "idPropiedad" [name: '"pdp_idPropiedad_idx"']
